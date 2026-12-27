@@ -21,6 +21,9 @@
 #include "Logger.h"
 #include "actions.h"
 #include "api/apidocs.h"
+#include "api/apiinvoker.h"
+#include "api/apiobject.h"
+#include "api/shotcutapi.h"
 #include "autosavefile.h"
 #include "commands/playlistcommands.h"
 #include "controllers/filtercontroller.h"
@@ -108,6 +111,7 @@
 #include <QHelpEvent>
 #include <QImageReader>
 #include <QJSEngine>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QMutexLocker>
 #include <QProcess>
@@ -3657,8 +3661,541 @@ void MainWindow::dropEvent(QDropEvent *event)
     }
 }
 
+// ---------------------------------------------------------------- embedded editor
+
+namespace {
+
+bool lfInvokeApi(const QString &path,
+                 const QVariant &args,
+                 QVariant *value = nullptr,
+                 QString *error = nullptr)
+{
+    using namespace Shotcut::Api;
+    HostCallScope hostCall;
+    const InvokeResult result = invokePath(&ShotcutApi::singleton(), path, args);
+    if (!result.ok) {
+        if (error)
+            *error = result.errorMessage.isEmpty()
+                         ? QStringLiteral("%1 failed (%2)").arg(path, result.errorCode)
+                         : result.errorMessage;
+        return false;
+    }
+    if (value)
+        *value = result.value;
+    return true;
+}
+
+} // namespace
+
+void MainWindow::setupEmbeddedBar()
+{
+    if (m_embeddedToolBar)
+        return;
+
+    m_embeddedToolBar = new QToolBar(QStringLiteral("内置编辑"), this);
+    m_embeddedToolBar->setObjectName(QStringLiteral("lfEmbeddedToolBar"));
+    m_embeddedToolBar->setMovable(false);
+    m_embeddedToolBar->setFloatable(false);
+    m_embeddedToolBar->setContextMenuPolicy(Qt::PreventContextMenu);
+    m_embeddedToolBar->setStyleSheet(
+        QStringLiteral("QToolBar{background:#111827;border:0;border-bottom:1px solid #374151;"
+                       "padding:6px 10px;spacing:8px;}"));
+
+    auto *bar = new QWidget(m_embeddedToolBar);
+    auto *layout = new QHBoxLayout(bar);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(8);
+
+    auto *brand = new QLabel(QStringLiteral("Z-Shotcut-LF 视频编辑器"), bar);
+    brand->setStyleSheet(
+        QStringLiteral("color:#f9fafb;font-size:14px;font-weight:700;padding-right:8px;"));
+    layout->addWidget(brand);
+
+    m_embeddedHintLabel = new QLabel(bar);
+    m_embeddedHintLabel->setStyleSheet(QStringLiteral("color:#d1d5db;font-size:13px;"));
+    layout->addWidget(m_embeddedHintLabel);
+    layout->addStretch(1);
+
+    auto makeButton = [bar, layout](const QString &text,
+                                    const QString &normal,
+                                    const QString &hover) -> QPushButton * {
+        auto *button = new QPushButton(text, bar);
+        button->setCursor(Qt::PointingHandCursor);
+        button->setMinimumHeight(30);
+        button->setStyleSheet(
+            QStringLiteral(
+                "QPushButton{background:%1;color:#f9fafb;border:1px solid #4b5563;"
+                "border-radius:6px;padding:0 12px;font-size:13px;font-weight:600;}"
+                "QPushButton:hover{background:%2;}"
+                "QPushButton:disabled{background:#374151;color:#9ca3af;border-color:#4b5563;}")
+                .arg(normal, hover));
+        layout->addWidget(button);
+        return button;
+    };
+
+    auto *playButton = makeButton(QStringLiteral("播放 / 暂停"),
+                                  QStringLiteral("#374151"),
+                                  QStringLiteral("#4b5563"));
+    connect(playButton, &QPushButton::clicked, this, [this]() {
+        if (auto *action = Actions["playerPlayPauseAction"])
+            action->trigger();
+        else if (m_player)
+            m_player->play();
+    });
+    m_embeddedEditButtons.append(playButton);
+
+    auto *splitButton = makeButton(QStringLiteral("切分"),
+                                   QStringLiteral("#374151"),
+                                   QStringLiteral("#4b5563"));
+    connect(splitButton, &QPushButton::clicked, this, [this]() {
+        if (auto *action = Actions["timelineSplitAction"])
+            action->trigger();
+    });
+    m_embeddedEditButtons.append(splitButton);
+
+    auto *deleteButton = makeButton(QStringLiteral("删除片段"),
+                                    QStringLiteral("#374151"),
+                                    QStringLiteral("#4b5563"));
+    connect(deleteButton, &QPushButton::clicked, this, [this]() {
+        if (auto *action = Actions["timelineDeleteAction"])
+            action->trigger();
+    });
+    m_embeddedEditButtons.append(deleteButton);
+
+    auto *undoButton = makeButton(QStringLiteral("撤销"),
+                                  QStringLiteral("#374151"),
+                                  QStringLiteral("#4b5563"));
+    connect(undoButton, &QPushButton::clicked, this, [this]() {
+        if (m_undoStack)
+            m_undoStack->undo();
+    });
+    m_embeddedEditButtons.append(undoButton);
+
+    auto *redoButton = makeButton(QStringLiteral("重做"),
+                                  QStringLiteral("#374151"),
+                                  QStringLiteral("#4b5563"));
+    connect(redoButton, &QPushButton::clicked, this, [this]() {
+        if (m_undoStack)
+            m_undoStack->redo();
+    });
+    m_embeddedEditButtons.append(redoButton);
+
+    auto *addButton = makeButton(QStringLiteral("添加素材"),
+                                 QStringLiteral("#374151"),
+                                 QStringLiteral("#4b5563"));
+    connect(addButton, &QPushButton::clicked, this, [this]() {
+        const QStringList files = QFileDialog::getOpenFileNames(
+            this,
+            QStringLiteral("添加素材"),
+            Settings.openPath(),
+            QStringLiteral("视频 / GIF (*.mp4 *.mov *.mkv *.webm *.avi *.m4v *.gif);;所有文件 (*)"));
+        if (files.isEmpty())
+            return;
+        Settings.setOpenPath(QFileInfo(files.first()).absolutePath());
+        QString error;
+        if (!appendEmbeddedMedia(files, &error)) {
+            QMessageBox::warning(this,
+                                 QStringLiteral("添加素材失败"),
+                                 error.isEmpty() ? QStringLiteral("无法添加所选素材。") : error);
+        }
+    });
+    m_embeddedEditButtons.append(addButton);
+
+    m_embeddedFiltersButton = makeButton(QStringLiteral("滤镜"),
+                                         QStringLiteral("#374151"),
+                                         QStringLiteral("#4b5563"));
+    connect(m_embeddedFiltersButton, &QPushButton::clicked, this, [this]() {
+        onEmbeddedToggleFilters();
+    });
+    m_embeddedEditButtons.append(m_embeddedFiltersButton);
+
+    m_embeddedCancelButton = makeButton(QStringLiteral("取消"),
+                                        QStringLiteral("#7f1d1d"),
+                                        QStringLiteral("#991b1b"));
+    connect(m_embeddedCancelButton, &QPushButton::clicked, this, [this]() {
+        cancelEmbeddedEdit();
+    });
+
+    m_embeddedConfirmButton = makeButton(QStringLiteral("完成并返回 (Ctrl+Enter)"),
+                                         QStringLiteral("#16a34a"),
+                                         QStringLiteral("#15803d"));
+    connect(m_embeddedConfirmButton, &QPushButton::clicked, this, [this]() {
+        onEmbeddedConfirmClicked();
+    });
+
+    m_embeddedToolBar->addWidget(bar);
+    addToolBar(Qt::TopToolBarArea, m_embeddedToolBar);
+    m_embeddedToolBar->hide();
+
+    m_embeddedConfirmShortcut = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Return), this);
+    m_embeddedConfirmShortcut->setEnabled(false);
+    connect(m_embeddedConfirmShortcut, &QShortcut::activated, this, [this]() {
+        onEmbeddedConfirmClicked();
+    });
+
+    m_embeddedCancelShortcut = new QShortcut(QKeySequence(Qt::Key_Escape), this);
+    m_embeddedCancelShortcut->setEnabled(false);
+    connect(m_embeddedCancelShortcut, &QShortcut::activated, this, [this]() {
+        cancelEmbeddedEdit();
+    });
+}
+
+void MainWindow::applyEmbeddedLayout()
+{
+    if (!m_embeddedMode)
+        return;
+
+    if (!m_embeddedLayoutSaved) {
+        m_embeddedSavedState = saveState();
+        m_embeddedMenuWasVisible = ui->menuBar->isVisible();
+        m_embeddedToolbarWasVisible = ui->mainToolBar->isVisible();
+        m_embeddedStatusBarWasVisible = ui->statusBar->isVisible();
+        m_embeddedLayoutSaved = true;
+    }
+
+    if (!m_embeddedToolBar)
+        setupEmbeddedBar();
+
+    ui->menuBar->hide();
+    ui->mainToolBar->hide();
+    ui->statusBar->hide();
+    const QList<QDockWidget *> docks = findChildren<QDockWidget *>();
+    for (QDockWidget *dock : docks)
+        dock->hide();
+
+    addDockWidget(Qt::BottomDockWidgetArea, m_timelineDock);
+    m_timelineDock->show();
+    const int timelineHeight = qBound(220, height() / 3, 340);
+    resizeDocks(QList<QDockWidget *>() << m_timelineDock,
+                QList<int>() << timelineHeight,
+                Qt::Vertical);
+
+    m_embeddedToolBar->show();
+    m_embeddedToolBar->raise();
+    if (m_embeddedConfirmShortcut)
+        m_embeddedConfirmShortcut->setEnabled(m_embeddedPhase == QLatin1String("editing"));
+    if (m_embeddedCancelShortcut)
+        m_embeddedCancelShortcut->setEnabled(m_embeddedPhase == QLatin1String("editing"));
+}
+
+void MainWindow::restoreNormalLayout()
+{
+    if (m_embeddedToolBar)
+        m_embeddedToolBar->hide();
+    if (m_embeddedConfirmShortcut)
+        m_embeddedConfirmShortcut->setEnabled(false);
+    if (m_embeddedCancelShortcut)
+        m_embeddedCancelShortcut->setEnabled(false);
+
+    if (m_embeddedLayoutSaved && !m_embeddedSavedState.isEmpty()) {
+        restoreState(m_embeddedSavedState);
+        m_embeddedLayoutSaved = false;
+        m_embeddedSavedState.clear();
+    }
+    ui->menuBar->setVisible(m_embeddedMenuWasVisible);
+    ui->mainToolBar->setVisible(m_embeddedToolbarWasVisible);
+    ui->statusBar->setVisible(m_embeddedStatusBarWasVisible);
+}
+
+void MainWindow::setEmbeddedButtonsEnabled(bool enabled)
+{
+    for (QPushButton *button : m_embeddedEditButtons) {
+        if (button)
+            button->setEnabled(enabled);
+    }
+    if (m_embeddedConfirmButton)
+        m_embeddedConfirmButton->setEnabled(enabled);
+    if (m_embeddedCancelButton)
+        m_embeddedCancelButton->setEnabled(enabled);
+}
+
+bool MainWindow::appendEmbeddedMedia(const QStringList &files, QString *error)
+{
+    if (files.isEmpty())
+        return true;
+    QVariant value;
+    if (!lfInvokeApi(QStringLiteral("timeline.tracks"), QVariantList(), &value, error))
+        return false;
+    QVariantList tracks = value.toList();
+    int videoTrack = -1;
+    for (int i = 0; i < tracks.size(); ++i) {
+        if (tracks.at(i).toMap().value(QStringLiteral("type")).toString()
+            == QLatin1String("video")) {
+            videoTrack = i;
+            break;
+        }
+    }
+    if (videoTrack < 0) {
+        const QVariantMap addTrack{{QStringLiteral("type"), QStringLiteral("video")},
+                                   {QStringLiteral("name"), QStringLiteral("V1")}};
+        if (!lfInvokeApi(QStringLiteral("timeline.addTrack"), addTrack, &value, error))
+            return false;
+        if (!lfInvokeApi(QStringLiteral("timeline.tracks"), QVariantList(), &value, error))
+            return false;
+        tracks = value.toList();
+        for (int i = 0; i < tracks.size(); ++i) {
+            if (tracks.at(i).toMap().value(QStringLiteral("type")).toString()
+                == QLatin1String("video")) {
+                videoTrack = i;
+                break;
+            }
+        }
+        if (videoTrack < 0) {
+            if (error)
+                *error = QStringLiteral("无法创建视频轨道。");
+            return false;
+        }
+    }
+    for (const QString &file : files) {
+        const QVariantMap options{{QStringLiteral("trackIndex"), videoTrack},
+                                  {QStringLiteral("resource"), file}};
+        if (!lfInvokeApi(QStringLiteral("timeline.appendClip"), options, &value, error))
+            return false;
+    }
+    return true;
+}
+
+QJsonObject MainWindow::beginEmbeddedEdit(const QJsonObject &options)
+{
+    if (m_embeddedMode || !m_embeddedPhase.isEmpty()) {
+        return QJsonObject{{QStringLiteral("started"), false},
+                           {QStringLiteral("error"), QStringLiteral("busy")},
+                           {QStringLiteral("message"),
+                            QStringLiteral("An embedded edit session is already active.")}};
+    }
+
+    QStringList inputs;
+    const QJsonValue inputsValue = options.value(QStringLiteral("inputs"));
+    if (inputsValue.isArray()) {
+        for (const QJsonValue &value : inputsValue.toArray()) {
+            const QString path = value.toString();
+            if (!path.isEmpty())
+                inputs.append(path);
+        }
+    } else if (!options.value(QStringLiteral("input")).toString().isEmpty()) {
+        inputs.append(options.value(QStringLiteral("input")).toString());
+    }
+    if (inputs.isEmpty()) {
+        return QJsonObject{{QStringLiteral("started"), false},
+                           {QStringLiteral("error"), QStringLiteral("invalid_request")},
+                           {QStringLiteral("message"),
+                            QStringLiteral("At least one input file is required.")}};
+    }
+    QStringList absoluteInputs;
+    for (const QString &input : inputs) {
+        const QFileInfo info(input);
+        if (!info.exists() || !info.isFile()) {
+            return QJsonObject{{QStringLiteral("started"), false},
+                               {QStringLiteral("error"), QStringLiteral("not_found")},
+                               {QStringLiteral("message"),
+                                QStringLiteral("Input file does not exist: %1").arg(input)}};
+        }
+        absoluteInputs.append(info.absoluteFilePath());
+    }
+
+    QString projectPath = options.value(QStringLiteral("project")).toString();
+    if (projectPath.isEmpty()) {
+        QDir appDataDir(Settings.appDataLocation());
+        appDataDir.mkpath(QStringLiteral("."));
+        projectPath = appDataDir.filePath(QStringLiteral("lf-edit-last.mlt"));
+    }
+    const QFileInfo projectInfo(projectPath);
+    if (projectInfo.absolutePath().isEmpty()
+        || !QDir(projectInfo.absolutePath()).exists()) {
+        return QJsonObject{{QStringLiteral("started"), false},
+                           {QStringLiteral("error"), QStringLiteral("invalid_request")},
+                           {QStringLiteral("message"),
+                            QStringLiteral("Project directory does not exist: %1")
+                                .arg(projectInfo.absolutePath())}};
+    }
+    projectPath = projectInfo.absoluteFilePath();
+
+    setWindowModified(false);
+    if (m_undoStack)
+        m_undoStack->clear();
+
+    bool opened = false;
+    QString error;
+    const bool isProjectInput = absoluteInputs.size() == 1
+                                && (absoluteInputs.first().endsWith(QStringLiteral(".mlt"),
+                                                                    Qt::CaseInsensitive)
+                                    || absoluteInputs.first().endsWith(QStringLiteral(".xml"),
+                                                                       Qt::CaseInsensitive));
+    if (isProjectInput) {
+        opened = open(absoluteInputs.first(), nullptr, false);
+        if (!opened)
+            error = QStringLiteral("无法打开工程文件：%1").arg(absoluteInputs.first());
+    } else {
+        opened = open(untitledFileName(), nullptr, false);
+        if (!opened) {
+            error = QStringLiteral("无法初始化空白编辑工程。");
+        } else if (!appendEmbeddedMedia(absoluteInputs, &error)) {
+            opened = false;
+        }
+    }
+    if (!opened) {
+        setWindowModified(false);
+        return QJsonObject{{QStringLiteral("started"), false},
+                           {QStringLiteral("error"), QStringLiteral("load_failed")},
+                           {QStringLiteral("message"), error}};
+    }
+
+    // Make the project timeline the active player producer so the preview
+    // shows the loaded clips instead of the "New Project" overlay.
+    if (multitrack()) {
+        Mlt::Producer *tractor = multitrack();
+        if (!MLT.producer() || !MLT.producer()->is_valid()
+            || (void *) MLT.producer()->get_producer() != (void *) tractor->get_producer()) {
+            MLT.setProducer(new Mlt::Producer(*tractor));
+            m_player->setIn(-1);
+            m_player->setOut(-1);
+            on_actionJack_triggered(ui->actionJack && ui->actionJack->isChecked());
+            m_encodeDock->onProducerOpened();
+            m_filterController->setProducer();
+            updateMarkers();
+        }
+        m_player->onProducerOpened(false);
+        m_player->enableTab(Player::ProjectTabIndex, true);
+        m_player->switchToTab(Player::ProjectTabIndex);
+        MLT.seek(0);
+    }
+
+    m_embeddedOptions = options;
+    m_embeddedProjectPath = projectPath;
+    m_embeddedOutputPath = options.value(QStringLiteral("output")).toString();
+    m_embeddedPhase = QStringLiteral("editing");
+    m_embeddedMode = true;
+    m_embeddedPreviousWindowTitle = windowTitle();
+    const QString title = options.value(QStringLiteral("title")).toString();
+    setWindowTitle(title.isEmpty()
+                       ? QStringLiteral("视频编辑器 - Z-Shotcut-LF")
+                       : QStringLiteral("%1 - Z-Shotcut-LF").arg(title));
+
+    show();
+    setProperty("windowOpacity", 1.0);
+    raise();
+    activateWindow();
+    applyEmbeddedLayout();
+    setEmbeddedButtonsEnabled(true);
+    if (m_embeddedConfirmButton)
+        m_embeddedConfirmButton->setText(QStringLiteral("完成并返回 (Ctrl+Enter)"));
+    if (m_embeddedHintLabel) {
+        m_embeddedHintLabel->setText(
+            QStringLiteral("已加载 %1 个素材，编辑完成后点击“完成并返回”")
+                .arg(absoluteInputs.size()));
+    }
+    if (m_player)
+        m_player->pause();
+
+    QJsonArray inputArray;
+    for (const QString &input : absoluteInputs)
+        inputArray.append(input);
+    return QJsonObject{{QStringLiteral("started"), true},
+                       {QStringLiteral("phase"), m_embeddedPhase},
+                       {QStringLiteral("project"), projectPath},
+                       {QStringLiteral("output"), m_embeddedOutputPath},
+                       {QStringLiteral("inputs"), inputArray},
+                       {QStringLiteral("pid"), double(QCoreApplication::applicationPid())}};
+}
+
+QJsonObject MainWindow::pollEmbeddedEdit()
+{
+    return QJsonObject{
+        {QStringLiteral("active"),
+         m_embeddedMode
+             && (m_embeddedPhase == QLatin1String("editing")
+                 || m_embeddedPhase == QLatin1String("confirmed"))},
+        {QStringLiteral("phase"), m_embeddedPhase},
+        {QStringLiteral("project"), m_embeddedProjectPath},
+        {QStringLiteral("output"), m_embeddedOutputPath}};
+}
+
+bool MainWindow::isEmbeddedEditActive() const
+{
+    return m_embeddedMode
+           && (m_embeddedPhase == QLatin1String("editing")
+               || m_embeddedPhase == QLatin1String("confirmed"));
+}
+
+void MainWindow::cancelEmbeddedEdit()
+{
+    if (m_embeddedPhase != QLatin1String("editing"))
+        return;
+    if (m_player)
+        m_player->pause();
+    m_embeddedPhase = QStringLiteral("cancelled");
+    setEmbeddedButtonsEnabled(false);
+    if (m_embeddedHintLabel)
+        m_embeddedHintLabel->setText(QStringLiteral("已取消，正在返回…"));
+    if (m_embeddedConfirmShortcut)
+        m_embeddedConfirmShortcut->setEnabled(false);
+    if (m_embeddedCancelShortcut)
+        m_embeddedCancelShortcut->setEnabled(false);
+}
+
+void MainWindow::finishEmbeddedEdit(bool ok, const QString &error)
+{
+    Q_UNUSED(error)
+    if (m_player)
+        m_player->pause();
+    unsetCursor();
+    restoreNormalLayout();
+    m_embeddedMode = false;
+    m_embeddedPhase.clear();
+    m_embeddedOptions = QJsonObject();
+    m_embeddedProjectPath.clear();
+    m_embeddedOutputPath.clear();
+    if (!m_embeddedPreviousWindowTitle.isEmpty()) {
+        setWindowTitle(m_embeddedPreviousWindowTitle);
+        m_embeddedPreviousWindowTitle.clear();
+    }
+    hide();
+}
+
+void MainWindow::onEmbeddedConfirmClicked()
+{
+    if (m_embeddedPhase != QLatin1String("editing"))
+        return;
+    if (m_player)
+        m_player->pause();
+    if (m_embeddedProjectPath.isEmpty() || !saveXML(m_embeddedProjectPath, false)) {
+        QMessageBox::warning(
+            this,
+            QStringLiteral("保存失败"),
+            QStringLiteral("无法保存编辑工程，请检查路径权限和磁盘空间。"));
+        return;
+    }
+    m_embeddedPhase = QStringLiteral("confirmed");
+    setEmbeddedButtonsEnabled(false);
+    if (m_embeddedHintLabel)
+        m_embeddedHintLabel->setText(QStringLiteral("正在导出编辑结果，请稍候…"));
+    if (m_embeddedConfirmShortcut)
+        m_embeddedConfirmShortcut->setEnabled(false);
+    if (m_embeddedCancelShortcut)
+        m_embeddedCancelShortcut->setEnabled(false);
+    setCursor(Qt::WaitCursor);
+}
+
+void MainWindow::onEmbeddedToggleFilters()
+{
+    if (!m_filtersDock)
+        return;
+    if (m_filtersDock->isVisible()) {
+        m_filtersDock->hide();
+    } else {
+        addDockWidget(Qt::LeftDockWidgetArea, m_filtersDock);
+        m_filtersDock->show();
+    }
+}
+
 void MainWindow::closeEvent(QCloseEvent *event)
 {
+    if (m_embeddedMode) {
+        event->ignore();
+        if (m_embeddedPhase == QLatin1String("editing"))
+            QTimer::singleShot(0, this, [this]() { cancelEmbeddedEdit(); });
+        return;
+    }
     m_timelineDock->stopRecording();
     if (continueJobsRunning() && continueModified()) {
         LOG_DEBUG() << "begin";
@@ -3710,6 +4247,9 @@ void MainWindow::showEvent(QShowEvent *event)
     on_actionShowTextUnderIcons_toggled(Settings.textUnderIcons());
     ui->actionShowSmallIcons->setChecked(Settings.smallIcons());
     on_actionShowSmallIcons_toggled(Settings.smallIcons());
+
+    if (m_embeddedMode)
+        applyEmbeddedLayout();
 
     windowHandle()->installEventFilter(this);
 

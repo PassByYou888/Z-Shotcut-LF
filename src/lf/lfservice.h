@@ -56,6 +56,7 @@ private:
     QJsonObject apiOpen(const QJsonObject &request);
     QJsonObject apiSave(const QJsonObject &request);
     QJsonObject apiExport(const QJsonObject &request);
+    QJsonObject apiEdit(const QJsonObject &request);
 
     QString m_endpoint;
     QString m_appName;

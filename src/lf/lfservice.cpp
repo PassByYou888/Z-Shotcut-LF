@@ -29,6 +29,7 @@
 
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QDir>
 #include <QElapsedTimer>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -234,6 +235,12 @@ void LF_CDECL cbShutdown(void *, void *input, void *output)
         g_service->handleCall(QByteArrayLiteral("shutdown"), input, output);
 }
 
+void LF_CDECL cbEdit(void *, void *input, void *output)
+{
+    if (g_service)
+        g_service->handleCall(QByteArrayLiteral("edit"), input, output);
+}
+
 struct ApiEntry
 {
     const char *name;
@@ -266,6 +273,12 @@ const ApiEntry kApis[] = {
      "Starts a timeline export and waits for completion by default. Request: {\"target\":"
      "\"C:/out.mp4\",\"preset\":\"default\",\"overwrite\":false,\"wait\":true,\"timeout_s\":600}.",
      cbExport},
+    {"edit",
+     "Opens the embedded Shotcut editor window for the input media/GIF/project, waits until "
+     "the user clicks the confirm button, exports the edited result and returns it. Request: "
+     "{\"inputs\":[\"C:/in.mp4\"],\"output\":\"C:/out.mp4\",\"preset\":\"default\","
+     "\"project\":\"C:/tmp/edit.mlt\",\"overwrite\":true,\"timeout_s\":0}.",
+     cbEdit},
     {"shutdown", "Stops Shotcut gracefully.", cbShutdown},
 };
 
@@ -505,6 +518,8 @@ QJsonObject LfService::dispatch(const QString &api, const QJsonObject &request)
         return apiSave(request);
     if (api == QLatin1String("export"))
         return apiExport(request);
+    if (api == QLatin1String("edit"))
+        return apiEdit(request);
     throw ServiceError(QStringLiteral("not_found"), QStringLiteral("Unknown API: %1").arg(api));
 }
 
@@ -730,6 +745,191 @@ QJsonObject LfService::apiExport(const QJsonObject &request)
                      {"jobs", snapshots},
                      {"revision", started.value(QStringLiteral("revision"))}};
     return data;
+}
+
+QJsonObject LfService::apiEdit(const QJsonObject &request)
+{
+    QStringList inputs;
+    const QJsonValue inputsValue = request.value(QStringLiteral("inputs"));
+    if (inputsValue.isArray()) {
+        for (const QJsonValue &value : inputsValue.toArray()) {
+            const QString path = value.toString();
+            if (!path.isEmpty())
+                inputs.append(path);
+        }
+    } else if (!request.value(QStringLiteral("input")).toString().isEmpty()) {
+        inputs.append(request.value(QStringLiteral("input")).toString());
+    }
+    if (inputs.isEmpty())
+        throw ServiceError(QStringLiteral("invalid_request"),
+                           QStringLiteral("At least one input file is required in \"inputs\"."));
+
+    QStringList absoluteInputs;
+    for (const QString &input : inputs) {
+        const QFileInfo info(input);
+        if (!info.exists() || !info.isFile())
+            throw ServiceError(QStringLiteral("not_found"),
+                               QStringLiteral("Input file does not exist: %1").arg(input));
+        absoluteInputs.append(info.absoluteFilePath());
+    }
+
+    const QString output = request.value(QStringLiteral("output")).toString();
+    if (output.isEmpty())
+        throw ServiceError(QStringLiteral("invalid_request"),
+                           QStringLiteral("\"output\" is required."));
+    const QFileInfo outputInfo(output);
+    if (outputInfo.isRelative())
+        throw ServiceError(QStringLiteral("invalid_request"),
+                           QStringLiteral("\"output\" must be an absolute path."));
+    if (!QDir(outputInfo.absolutePath()).exists())
+        throw ServiceError(QStringLiteral("invalid_request"),
+                           QStringLiteral("Output directory does not exist: %1")
+                               .arg(outputInfo.absolutePath()));
+    const QString outputPath = outputInfo.absoluteFilePath();
+    for (const QString &input : absoluteInputs) {
+        if (QFileInfo(input).canonicalFilePath() == outputInfo.canonicalFilePath()
+            && outputInfo.exists()) {
+            throw ServiceError(QStringLiteral("invalid_request"),
+                               QStringLiteral("\"output\" must not overwrite an input file."));
+        }
+    }
+
+    const bool overwrite = request.value(QStringLiteral("overwrite")).toBool(true);
+    QString preset = request.value(QStringLiteral("preset")).toString();
+    if (preset.isEmpty()) {
+        const QString suffix = outputInfo.suffix().toLower();
+        if (suffix == QLatin1String("gif"))
+            preset = QStringLiteral("stock:consumer/avformat/GIF");
+        else if (suffix == QLatin1String("webp"))
+            preset = QStringLiteral("stock:consumer/avformat/webp");
+        else if (suffix == QLatin1String("webm"))
+            preset = QStringLiteral("stock:consumer/avformat/webm");
+        else
+            preset = QStringLiteral("default");
+    } else if (preset.compare(QLatin1String("gif"), Qt::CaseInsensitive) == 0) {
+        preset = QStringLiteral("stock:consumer/avformat/GIF");
+    }
+
+    QString project = request.value(QStringLiteral("project")).toString();
+    if (!project.isEmpty()) {
+        const QFileInfo projectInfo(project);
+        if (projectInfo.isRelative())
+            throw ServiceError(QStringLiteral("invalid_request"),
+                               QStringLiteral("\"project\" must be an absolute path."));
+        if (!QDir(projectInfo.absolutePath()).exists())
+            throw ServiceError(QStringLiteral("invalid_request"),
+                               QStringLiteral("Project directory does not exist: %1")
+                                   .arg(projectInfo.absolutePath()));
+        project = projectInfo.absoluteFilePath();
+    }
+
+    const int timeoutSeconds = request.value(QStringLiteral("timeout_s")).toInt(0);
+    if (timeoutSeconds < 0)
+        throw ServiceError(QStringLiteral("invalid_request"),
+                           QStringLiteral("\"timeout_s\" must be >= 0."));
+    const int exportTimeoutSeconds
+        = request.value(QStringLiteral("export_timeout_s")).toInt(kDefaultExportTimeoutSeconds);
+    if (exportTimeoutSeconds < 0)
+        throw ServiceError(QStringLiteral("invalid_request"),
+                           QStringLiteral("\"export_timeout_s\" must be >= 0."));
+
+    const QJsonObject options{{QStringLiteral("inputs"), QJsonValue::fromVariant(absoluteInputs)},
+                              {QStringLiteral("output"), outputPath},
+                              {QStringLiteral("project"), project},
+                              {QStringLiteral("title"),
+                               request.value(QStringLiteral("title")).toString()}};
+    const QJsonObject started
+        = callOnMainThread([options]() { return MAIN.beginEmbeddedEdit(options); });
+    if (!started.value(QStringLiteral("started")).toBool()) {
+        const QString code = started.value(QStringLiteral("error")).toString("failed");
+        const QString message
+            = started.value(QStringLiteral("message")).toString("Could not open the editor.");
+        throw ServiceError(code, message);
+    }
+    const QString projectPath = started.value(QStringLiteral("project")).toString();
+
+    QElapsedTimer timer;
+    timer.start();
+    while (true) {
+        QThread::msleep(120);
+        const QJsonObject state
+            = callOnMainThread([]() { return MAIN.pollEmbeddedEdit(); });
+        const QString phase = state.value(QStringLiteral("phase")).toString();
+
+        if (phase == QLatin1String("cancelled")) {
+            callOnMainThread([]() {
+                MAIN.finishEmbeddedEdit(false);
+                return QJsonObject{{QStringLiteral("done"), true}};
+            });
+            return QJsonObject{{QStringLiteral("status"), QStringLiteral("cancelled")},
+                               {QStringLiteral("cancelled"), true},
+                               {QStringLiteral("output"), QJsonValue::Null},
+                               {QStringLiteral("project"), projectPath},
+                               {QStringLiteral("preset"), preset}};
+        }
+
+        if (phase == QLatin1String("confirmed")) {
+            const QJsonObject exportRequest{{QStringLiteral("target"), outputPath},
+                                            {QStringLiteral("preset"), preset},
+                                            {QStringLiteral("overwrite"), overwrite},
+                                            {QStringLiteral("wait"), true},
+                                            {QStringLiteral("timeout_s"), exportTimeoutSeconds}};
+            QJsonObject exportData;
+            QString exportError;
+            try {
+                exportData = apiExport(exportRequest);
+            } catch (const std::exception &e) {
+                exportError = QString::fromUtf8(e.what());
+            }
+            bool ok = exportError.isEmpty()
+                      && exportData.value(QStringLiteral("status")).toString()
+                             == QLatin1String("succeeded");
+            const QFileInfo outputFile(outputPath);
+            const qint64 size = outputFile.exists() ? outputFile.size() : 0;
+            if (ok && size <= 0) {
+                ok = false;
+                exportError = QStringLiteral("The export produced an empty file.");
+            }
+            if (!ok && exportError.isEmpty()) {
+                exportError = QStringLiteral("Export failed with status: %1")
+                                  .arg(exportData.value(QStringLiteral("status"))
+                                           .toString(QStringLiteral("unknown")));
+            }
+            const bool finalOk = ok;
+            const QString finalError = exportError;
+            callOnMainThread([finalOk, finalError]() {
+                MAIN.finishEmbeddedEdit(finalOk, finalError);
+                return QJsonObject{{QStringLiteral("done"), true}};
+            });
+            if (!ok)
+                throw ServiceError(QStringLiteral("export_failed"), exportError);
+            return QJsonObject{{QStringLiteral("status"), QStringLiteral("completed")},
+                               {QStringLiteral("completed"), true},
+                               {QStringLiteral("output"), outputPath},
+                               {QStringLiteral("project"), projectPath},
+                               {QStringLiteral("preset"), preset},
+                               {QStringLiteral("size"), double(size)},
+                               {QStringLiteral("format"), outputFile.suffix().toLower()},
+                               {QStringLiteral("jobs"), exportData.value(QStringLiteral("jobs"))},
+                               {QStringLiteral("revision"),
+                                exportData.value(QStringLiteral("revision"))}};
+        }
+
+        if (timeoutSeconds > 0 && timer.elapsed() > qint64(timeoutSeconds) * 1000) {
+            callOnMainThread([]() {
+                MAIN.finishEmbeddedEdit(false, QStringLiteral("timeout"));
+                return QJsonObject{{QStringLiteral("done"), true}};
+            });
+            throw ServiceError(QStringLiteral("timeout"),
+                               QStringLiteral("Timed out waiting for the editor to finish."));
+        }
+
+        if (!state.value(QStringLiteral("active")).toBool()
+            && phase != QLatin1String("editing") && phase != QLatin1String("confirmed")) {
+            throw ServiceError(QStringLiteral("unavailable"),
+                               QStringLiteral("The embedded editor session ended unexpectedly."));
+        }
+    }
 }
 
 } // namespace Lf

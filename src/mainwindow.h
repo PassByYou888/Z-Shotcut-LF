@@ -22,6 +22,8 @@
 #include "mltxmlchecker.h"
 
 #include <QDateTime>
+#include <QJsonObject>
+#include <QList>
 #include <QMainWindow>
 #include <QMutex>
 #include <QNetworkAccessManager>
@@ -58,6 +60,10 @@ class SubtitlesDock;
 class CoproducerDock;
 class ScreenCapture;
 class HdrPreviewWindow;
+class QLabel;
+class QPushButton;
+class QShortcut;
+class QToolBar;
 namespace Shotcut {
 namespace Mcp {
 class McpServer;
@@ -94,6 +100,13 @@ public:
     bool isSourceClipMyProject(QString resource = MLT.resource(), bool withDialog = true);
     bool keyframesDockIsVisible() const;
     Player *player() const { return m_player; }
+
+    // Z-Shotcut-LF embedded editor lifecycle (called through LingoFuse `edit`).
+    QJsonObject beginEmbeddedEdit(const QJsonObject &options);
+    QJsonObject pollEmbeddedEdit();
+    void cancelEmbeddedEdit();
+    void finishEmbeddedEdit(bool ok, const QString &error = QString());
+    bool isEmbeddedEditActive() const;
 
     void keyPressEvent(QKeyEvent *);
     void keyReleaseEvent(QKeyEvent *);
@@ -192,6 +205,14 @@ private:
     void resetFilterMenuIfNeeded();
     void updateDecklinkActions();
     void syncTimelineKeyframesZoom(double scale);
+    void setupEmbeddedBar();
+    void applyEmbeddedLayout();
+    void restoreNormalLayout();
+    void setEmbeddedButtonsEnabled(bool enabled);
+    bool appendEmbeddedMedia(const QStringList &files, QString *error = nullptr);
+    void onEmbeddedConfirmClicked();
+    void onEmbeddedCancelClicked();
+    void onEmbeddedToggleFilters();
 
     Ui::MainWindow *ui;
     Player *m_player;
@@ -243,6 +264,25 @@ private:
     ScreenCapture *m_screenCapture;
     HdrPreviewWindow *m_hdrPreviewWindow{nullptr};
     bool m_syncingZoom{false};
+    QToolBar *m_embeddedToolBar{nullptr};
+    QLabel *m_embeddedHintLabel{nullptr};
+    QPushButton *m_embeddedConfirmButton{nullptr};
+    QPushButton *m_embeddedCancelButton{nullptr};
+    QPushButton *m_embeddedFiltersButton{nullptr};
+    QList<QPushButton *> m_embeddedEditButtons;
+    QShortcut *m_embeddedConfirmShortcut{nullptr};
+    QShortcut *m_embeddedCancelShortcut{nullptr};
+    QByteArray m_embeddedSavedState;
+    QJsonObject m_embeddedOptions;
+    QString m_embeddedPhase;
+    QString m_embeddedProjectPath;
+    QString m_embeddedOutputPath;
+    QString m_embeddedPreviousWindowTitle;
+    bool m_embeddedMode{false};
+    bool m_embeddedLayoutSaved{false};
+    bool m_embeddedMenuWasVisible{false};
+    bool m_embeddedToolbarWasVisible{false};
+    bool m_embeddedStatusBarWasVisible{false};
 
 public slots:
     bool isCompatibleWithProcessingMode(MltXmlChecker &checker, QString &fileName, bool &converted);

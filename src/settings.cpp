@@ -175,7 +175,8 @@ void ShotcutSettings::log()
 
 QString ShotcutSettings::language() const
 {
-    QString language = settings.value("language", QLocale().name()).toString();
+    // Z-Shotcut-LF: default to Simplified Chinese on first launch.
+    QString language = settings.value("language", QStringLiteral("zh_CN")).toString();
     if (language == "en")
         language = "en_US";
     return language;
@@ -1630,7 +1631,8 @@ void ShotcutSettings::setSafeMode(bool value)
 
 bool ShotcutSettings::noUpgrade() const
 {
-    return settings.value("noupgrade", false).toBool();
+    // Z-Shotcut-LF: automatic/in-app upgrade checks are disabled by default.
+    return true;
 }
 
 void ShotcutSettings::setNoUpgrade(bool value)
