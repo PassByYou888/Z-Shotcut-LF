@@ -14,7 +14,7 @@ project(shotcut
   VERSION ${SHOTCUT_VERSION}
   DESCRIPTION "cross-platform (Qt), open-source (GPLv3) video editor"
   HOMEPAGE_URL "https://www.shotcut.org"
-  LANGUAGES CXX
+  LANGUAGES C CXX
 )
 
 if(WIN32)

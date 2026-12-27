@@ -22,6 +22,8 @@ add_executable(shotcut WIN32 MACOSX_BUNDLE
   api/filteranimation.cpp api/filteranimation.h
   api/shotcutapi.cpp api/shotcutapi.h
   api/transaction.cpp api/transaction.h
+  lf/lfservice.cpp lf/lfservice.h
+  ${CMAKE_SOURCE_DIR}/lf/LingoFuse.c ${CMAKE_SOURCE_DIR}/lf/LingoFuse.h
   autosavefile.cpp autosavefile.h
   commands/filtercommands.cpp commands/filtercommands.h
   commands/markercommands.cpp commands/markercommands.h
@@ -390,6 +392,7 @@ file(GLOB_RECURSE QML_SRC "qml/*")
 target_sources(shotcut PRIVATE ${QML_SRC})
 
 target_include_directories(shotcut PRIVATE ${CMAKE_SOURCE_DIR}/CuteLogger/include)
+target_include_directories(shotcut PRIVATE ${CMAKE_SOURCE_DIR})
 target_compile_definitions(shotcut PRIVATE SHOTCUT_VERSION="${SHOTCUT_VERSION}")
 
 # Add compile definitions when certain custom cache variables are ON

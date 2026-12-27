@@ -20,6 +20,7 @@
 #include "Logger.h"
 #include "api/apidocs.h"
 #include "gpuinfo.h"
+#include "lf/lfservice.h"
 #include "mainwindow.h"
 #include "settings.h"
 #include "util.h"
@@ -238,6 +239,9 @@ public:
     QStringList fileOpenEventArgs;
     bool isFullScreen;
     QString appDirArg;
+    bool lfService{false};
+    QString lfEndpoint;
+    QString lfApp;
 
     Application(int &argc, char **argv)
         : QApplication(argc, argv)
@@ -306,6 +310,25 @@ public:
                                              QCoreApplication::translate("main",
                                                                          "Clear Recent on Exit"));
         parser.addOption(clearRecentOption);
+        QCommandLineOption lfServiceOption(
+            "lf-service",
+            QCoreApplication::translate("main", "Start the LingoFuse control service."));
+        parser.addOption(lfServiceOption);
+        QCommandLineOption lfEndpointOption(
+            "lf-endpoint",
+            QCoreApplication::translate("main",
+                                        "The LingoFuse endpoint on which to listen (default: "
+                                        "ipc:shotcut)."),
+            QCoreApplication::translate("main", "address"),
+            QStringLiteral("ipc:shotcut"));
+        parser.addOption(lfEndpointOption);
+        QCommandLineOption lfAppOption(
+            "lf-app",
+            QCoreApplication::translate("main",
+                                        "The LingoFuse application name (default: Shotcut)."),
+            QCoreApplication::translate("main", "name"),
+            QStringLiteral("Shotcut"));
+        parser.addOption(lfAppOption);
         QCommandLineOption appDataOption(
             "appdata",
             QCoreApplication::translate("main", "The directory for app configuration and data."),
@@ -368,6 +391,9 @@ public:
 #endif
         setProperty("noupgrade", parser.isSet(noupgradeOption));
         setProperty("clearRecent", parser.isSet(clearRecentOption));
+        lfService = parser.isSet(lfServiceOption);
+        lfEndpoint = parser.value(lfEndpointOption);
+        lfApp = parser.value(lfAppOption);
 #ifdef QT_DEBUG
         setProperty("experimental", true);
 #else
@@ -630,6 +656,18 @@ int main(int argc, char **argv)
         LOG_INFO() << "number of logical cores =" << QThread::idealThreadCount();
         LOG_INFO() << "locale =" << QLocale();
         LOG_INFO() << "install dir =" << a.applicationDirPath();
+        // Start the LingoFuse control service before the heavy GUI/media
+        // initialization. LF's local IPC liveness probe is sensitive to a busy
+        // startup; bringing it up first keeps it reliable. Calls that arrive
+        // before the main window is ready are answered with an "unavailable"
+        // error until "lfUiReady" is set below.
+        Shotcut::Lf::LfService *lfService = nullptr;
+        if (a.lfService) {
+            lfService = new Shotcut::Lf::LfService(a.lfEndpoint, a.lfApp, &a);
+            QString lfError;
+            if (!lfService->start(&lfError))
+                LOG_WARNING() << "LingoFuse service is not available:" << lfError;
+        }
         switch (QQuickWindow::graphicsApi()) {
         case QSGRendererInterface::Direct3D11:
             LOG_INFO() << "graphics backend = Direct3D 11";
@@ -731,7 +769,11 @@ int main(int argc, char **argv)
             a.mainWindow->open(a.mainWindow->untitledFileName());
         }
 
+        a.setProperty("lfUiReady", true);
         result = a.exec();
+
+        if (lfService)
+            lfService->stop();
 
         if (EXIT_RESTART == result || EXIT_RESET == result) {
             LOG_DEBUG() << "restarting app";

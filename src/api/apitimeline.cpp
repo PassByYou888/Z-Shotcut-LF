@@ -619,8 +619,8 @@ QVariant ApiTimeline::addTrack(const QVariantMap &options)
 {
     if (!checkOptions("addTrack", options))
         return QVariant();
-    if (!exists())
-        return fail(ErrorCode::Unavailable, tr("There is no timeline."));
+    // Z-Shotcut-LF: an empty project has no tractor yet. Adding the first track bootstraps
+    // the multitrack timeline, matching the Timeline menu's "Add Video/Audio Track".
     const QString type = options.value("type").toString();
     if (type != "video" && type != "audio")
         return fail(ErrorCode::InvalidArgument, tr("type must be \"video\" or \"audio\"."));
