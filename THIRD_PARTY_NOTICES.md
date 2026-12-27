@@ -46,13 +46,14 @@ Z-Shotcut-LF is a modified version of Shotcut. Modifications are listed in `docs
 - Role: logging library bundled in Shotcut's `src/` tree
 - License: LGPL-2.1
 
-## SDL2 (portable package)
+## SDL2 / SDL3 (portable package)
 
 - Project: SDL — Simple DirectMedia Layer
 - Source: https://www.libsdl.org/
-- Role: `melt.exe` links against the SDL2 ABI for command-line conversion and optional SDL consumers
-- License: zlib
-- Portable package note: `app/SDL2.dll` is not the upstream SDL2 runtime. It is Z-Shotcut-LF's own minimal ABI compatibility layer built from `portable/sdl2-lite/SDL2stub.lpr` (GPL-3.0-or-later), implementing only the eight symbols imported by `melt.exe`. The optional full SDL2 runtime is not bundled by default; users who restore `lib/mlt-optional/libmltsdl2.dll` should provide a compatible official SDL2 runtime and comply with its zlib license.
+- Role: MLT's `libmltsdl2.dll` preview consumer and `melt.exe` command-line export; the portable package ships the MSYS2 UCRT64 `SDL2.dll` (sdl2-compat 2.32.x) plus the `SDL3.dll` it dispatches to.
+- License: zlib (SDL2, SDL2-compat, SDL3)
+- Portable package note: `app/SDL2.dll` and `app/SDL3.dll` are the upstream SDL2-compat/SDL3 runtimes required for the built-in editor's real video preview. The repository also contains an optional minimal ABI stub source at `portable/sdl2-lite/SDL2stub.lpr` (GPL-3.0-or-later) for headless export-only scenarios; it is not used in the default preview-capable portable package.
+- Qt Quick runtime: the portable package bundles the Qt6 Quick/Qml and Quick Controls runtime DLLs together with `share/qt6/plugins/multimedia/ffmpegmediaplugin.dll` under the same Qt license terms listed above.
 
 ## Other dependencies
 

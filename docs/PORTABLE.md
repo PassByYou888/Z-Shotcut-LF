@@ -6,9 +6,9 @@ Windows x64 便携运行包把 Shotcut 主程序、`melt.exe`、Qt6 / MLT / FFmp
 
 ```text
 Z-Shotcut-LF-Portable/
-  app/                    shotcut.exe、melt.exe、运行库 DLL、qt.conf、app/share/shotcut/
-  lib/mlt/                默认加载的 MLT 插件（15 个，含 avformat/core/qt6/xml 等）
-  lib/mlt-optional/       默认不加载的可选插件（10 个）
+  app/                    shotcut.exe、melt.exe、运行库 DLL、qt.conf、app/share/shotcut/、app/share/translations/（shotcut_zh_CN.qm 等中文翻译）
+  lib/mlt/                默认加载的 MLT 插件（16 个，含 avformat/core/qt6/xml 与预览用 libmltsdl2.dll）
+  lib/mlt-optional/       默认不加载的可选插件（9 个）
   share/mlt/              MLT profiles、presets 与各模块元数据
   share/qt6/              Qt6 插件与 QML
   clients/                Pascal 客户端与 LingoFuse Pascal 绑定源码
@@ -33,7 +33,7 @@ Z-Shotcut-LF-Portable/
 - 系统：Windows x64。
 - 不需要安装 MSYS2、Qt 或 MLT；启动时只需要包内 `app/` 与系统目录在 PATH 中。
 - 仓库本身不存放二进制；便携包作为 Release 附件提供，仓库内保留 `portable/sdl2-lite/` 兼容层源码与全部文档。
-- `lib/mlt-optional/` 中的 10 个插件默认不加载：`libmltladspa.dll`、`libmltopenfx.dll`、`libmltplus.dll`、`libmltresample.dll`、`libmltrnnoise.dll`、`libmltrtaudio.dll`、`libmltrubberband.dll`、`libmltsdl2.dll`、`libmltsox.dll`、`libmltxine.dll`。它们在生产导出链路上不是必需；其中 `libmltsdl2.dll` 依赖完整 SDL2，`libmltopenfx.dll` 等可能引入额外外部依赖。需要时自行移回 `lib/mlt/` 并验证。
+- `lib/mlt-optional/` 中的 9 个插件默认不加载：`libmltladspa.dll`、`libmltopenfx.dll`、`libmltplus.dll`、`libmltresample.dll`、`libmltrnnoise.dll`、`libmltrtaudio.dll`、`libmltrubberband.dll`、`libmltsox.dll`、`libmltxine.dll`。它们在生产导出链路上不是必需；`libmltopenfx.dll` 等可能引入额外外部依赖。`libmltsdl2.dll` 已移入 `lib/mlt/` 并随包提供 `SDL2.dll`（sdl2-compat）与 `SDL3.dll`，用于内置编辑器的预览播放。需要其他可选插件时自行移回 `lib/mlt/` 并验证。
 
 ## 3. 启动
 
@@ -57,13 +57,16 @@ Z-Shotcut-LF-Portable/
 - `--appdata <可写目录>` 指定独立配置目录，避免污染用户配置。
 - `--noupgrade` 关闭升级检查。
 
-服务就绪后，外部程序通过 LingoFuse 协议 v1 调用 App 名 `Shotcut`、端点 `ipc:shotcut`。9 个 Call API 与信封格式见 `docs/SERVICE_API.md`：
+服务就绪后，外部程序通过 LingoFuse 协议 v1 调用 App 名 `Shotcut`、端点 `ipc:shotcut`。10 个 Call API 与信封格式见 `docs/SERVICE_API.md`：
 
 - `ping`、`info`、`state`、`capabilities`：存活、版本、工程与能力查询。
 - `invoke`：调用 `timeline.addTrack`、`timeline.appendClip`、`timeline.splitClip`、`timeline.tracks`、`timeline.clips` 等内置 API。
 - `open`、`save`：打开或保存 `.mlt` 工程。
 - `export`：导出视频并等待任务结束。
+- `edit`：打开内置交互编辑器（默认中文、隐藏原菜单/工具条，只保留简化编辑界面与自定义顶栏），用户点「完成并返回」后自动保存工程并导出视频或 GIF 返回调用方，点「取消」/按 Esc/关闭窗口返回 `cancelled`。
 - `shutdown`：优雅退出。
+
+编辑器的默认界面为简体中文，自动更新已关闭。`app\share\translations\` 必须带 `shotcut_zh_CN.qm`、`shotcut_zh_TW.qm`、`qt_zh_CN.qm`、`qtbase_zh_CN.qm`（见 `docs/BUILD.md`）。内置编辑器需要桌面窗口会话供用户操作；编辑完成/取消后窗口隐藏而进程保持存活，由调用方 `shutdown` 退出。
 
 Pascal 客户端源码在 `clients/`，用法见 `docs/PASCAL_CLIENT.md`；其他语言按 `docs/SERVICE_API.md` 发送 JSON 即可。
 
@@ -79,23 +82,34 @@ Pascal 客户端源码在 `clients/`，用法见 `docs/PASCAL_CLIENT.md`；其�
 - Pascal 客户端：用 FPC 3.2.2 重新编译仓库 `demos/cli/ZShotcutLFCLI.lpr` 并对解压后的便携包实跑，建轨、追加 3 个片段、切分、保存、导出全部通过，输出 `CLI_SMOKE_DONE`，生成的 MP4 同为 1920x1080、约 230 KB。
 - 日志：无 MLT 模块元数据缺失告警（`Failed to open file ... /*.yml` 计数为 0）。
 
-## 5. SDL2 兼容层
+内置编辑器在相同便携布局下的补充验证（运行目录来自同一套便携包组成文件，纯净 PATH + 独立 `--appdata`）：
 
-便携包 `app/SDL2.dll` 不是完整 SDL2，而是由 `portable/sdl2-lite/SDL2stub.lpr` 编译的轻量兼容层（GPL-3.0-or-later），实现 `melt.exe` 导入的 8 个符号：
+- MP4 编辑全流程：`edit` 加载两段输入素材，预览区显示真实视频画面，时间线出现两段片段，自定义顶栏为中文且原菜单/工具条隐藏；点击「完成并返回 (Ctrl+Enter)」后返回 `status:"completed"`、`size:229994`，工程 `edit_mp4.mlt` 9,918 B，导出耗时约 4 秒。
+- 取消流程：点击「取消」约 2 秒返回 `status:"cancelled"`、`output:null`，不产生输出文件，服务仍存活。
+- GIF 输出：`preset` 留空、输出 `.gif` 自动使用 GIF 预设，产出 GIF89a 1920x1080、5.00 秒、17,247,646 B。
+- GIF 输入：1 秒 320x180 GIF 正常载入预览，确认后导出 H.264 MP4 119,747 B。
+- Pascal 客户端：FPC 3.2.2 与 Delphi 37.0 编译的 CLI `edit` 模式均返回 229,994 B MP4。
 
-- `SDL_SetMainReady`、`SDL_PollEvent`、`SDL_ShowSimpleMessageBox`：空实现/返回成功，不初始化显示与输入设备。
-- `SDL_free`：使用 `HeapFree` 释放本兼容层分配的内存。
-- `SDL_iconv_string`：实现 UTF-16LE 与 UTF-8 互转，供 `melt.exe` 解析 Windows 命令行；若返回空指针，`melt.exe` 会报 `Out of memory - aborting` 后退出。
-- `SDL_memcpy`、`SDL_strlen`、`SDL_wcslen`：基础内存与字符串函数。
+## 5. SDL2 / SDL3 与 Qt Quick 运行库
 
-使用该兼容层的原因：在部分无显示/服务器 Windows 主机上，加载完整 SDL2 2.32.x 运行库会在 DLL 附加阶段阻塞，导致 `melt.exe` 挂起、导出超时；Shotcut 主程序本身不导入 SDL2。若需要 SDL2 预览消费者，可在目标主机上换成官方 SDL2 运行库并恢复 `lib/mlt-optional/libmltsdl2.dll`，确认加载不阻塞后再使用。
+便携包 `app/` 内提供完整的预览与界面运行库闭包，而不是只满足无头导出：
+
+- `SDL2.dll`：MSYS2 UCRT64 的 sdl2-compat 2.32.x 兼容层，导入实际实现位于 `SDL3.dll`；`app/SDL3.dll` 必须与它放在同一目录。
+- `lib/mlt/libmltsdl2.dll`：MLT 的 SDL 预览消费者，供 Shotcut 播放器显示视频画面与播放音频；缺少 SDL2/SDL3 时窗口会停在「新工程/项目」覆盖层且时间线无法刷新画面。
+- `Qt6Quick*.dll`、`Qt6Qml*.dll`、Qt6 Quick Controls 样式与 `share/qt6/plugins/multimedia/ffmpegmediaplugin.dll`：Qt Quick 时间线、滤镜面板与预览控件的运行依赖；缺少时 QQuickWidget 会报 `QQuickWidget::Error`，界面显示空白或旧帧。
+- 中文翻译：`app/share/translations/` 内的 `shotcut_zh_CN.qm`、`shotcut_zh_TW.qm`、`qt_zh_CN.qm`、`qtbase_zh_CN.qm` 等，保证默认中文生效。
+
+以上组合已在纯净 PATH（仅 `app/` 与 Windows 系统目录）下实测：内置编辑器窗口正确显示简体中文顶栏、真实视频预览画面与两段素材时间线，点「完成并返回」后导出 1920x1080 H.264+AAC MP4（229,994 B），且 `melt.exe` 正常结束无挂起。
+
+仓库中 `portable/sdl2-lite/SDL2stub.lpr` 仍保留为可选的最小 SDL2 兼容层源码（只实现 `melt.exe -version` 等无预览场景所需的 8 个符号）；本便携包为支持内置编辑器预览，不使用该桩，而使用上述完整 SDL2+SDL3。若在极端无显示主机上 `melt.exe` 因完整 SDL2 初始化阻塞，可临时将 `app/SDL2.dll` 换回该桩（仅影响预览，不影响纯导出）。
 
 ## 6. 重新构建便携包
 
 1. 按 `docs/BUILD.md` 用 MSYS2 UCRT64 编译并安装 Shotcut 与 MLT。
-2. 收集 `shotcut.exe`、`melt.exe` 及依赖闭包到 `app/`。
-3. 从 MLT 安装中复制 `lib/mlt`、`share/mlt`，从 Qt6 安装中复制 `share/qt6`，并按第 1 节布局放置。
-4. 在 `app/qt.conf` 写入：
+2. 收集 `shotcut.exe`、`melt.exe` 及 Qt6 / Qt Quick / MLT / FFmpeg 依赖闭包到 `app/`；同时放入 MSYS2 UCRT64 的 `SDL2.dll`、`SDL3.dll` 与 Qt 多媒体插件 `ffmpegmediaplugin.dll`（缺少 Qt Quick 运行库或 SDL 会使预览/时间线无法显示）。
+3. 从 MLT 安装中复制 `lib/mlt`（至少包含 `libmltsdl2.dll` 及核心 `avformat/core/qt6/xml` 插件）与 `share/mlt`，从 Qt6 安装中复制 `share/qt6`（plugins 与 qml），并按第 1 节布局放置。
+4. 复制中文翻译到 `app/share/translations/`：构建目录的 `shotcut_zh_CN.qm`、`shotcut_zh_TW.qm` 与 Qt 的 `qt_zh_CN.qm`、`qtbase_zh_CN.qm` 等（Windows 上 CMake 不安装 `.qm`）。
+5. 在 `app/qt.conf` 写入：
 
 ```ini
 [Paths]
@@ -105,8 +119,7 @@ QmlImports = share/qt6/qml
 Translations = share/qt6/translations
 ```
 
-5. 用 FPC 编译 `portable/sdl2-lite/SDL2stub.lpr` 为 `app/SDL2.dll`。
-6. 按第 4 节流程做启动、编辑、保存与导出冒烟，再压缩为 ZIP。
+6. 按第 4 节流程做启动、编辑、保存与导出冒烟，并执行一次 `edit` 内置编辑器验收（确认中文界面、自定义顶栏、真实视频预览、完成并返回与取消），再压缩为 ZIP。
 
 ## 7. 许可
 

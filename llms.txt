@@ -1,6 +1,8 @@
 # Z-Shotcut-LF
 
 > Shotcut video editor exposed as a LingoFuse service for external programs (Pascal first), GPL-3.0-or-later.
+>
+> Includes a built-in interactive editor API (`edit`): opens the native Shotcut window (Simplified Chinese default, auto-update disabled, simplified layout with a custom top bar over preview + timeline); the user edits and clicks "Finish and Return" (Ctrl+Enter), then the service saves the project, exports video/GIF/WebM/WebP and returns the output.
 
 ## Overview
 
@@ -14,7 +16,9 @@
 
 - Add video/audio tracks, append clips, split clips, save `.mlt`, export `.mp4`.
 - Call any built-in Shotcut API path through the `invoke` Call API.
-- Service APIs: ping, info, state, capabilities, invoke, open, save, export, shutdown.
+- `edit`: launch the built-in interactive editor on one or more inputs (including GIF), let the user edit in the native GUI, and get back the exported video or GIF; cancel returns `cancelled`.
+- Service APIs: ping, info, state, capabilities, invoke, open, save, export, shutdown, edit.
+- Default UI language: zh_CN; automatic update/upgrade prompts: disabled.
 
 ## Key Files
 
@@ -24,7 +28,7 @@
 - clients/pascal/Z.Shotcut.LF.Client.pas — Pascal client unit.
 - demos/cli/ — FPC and Delphi CLI smoke demo.
 - demos/lazarus_demo/ — Lazarus/LCL form demo with click path and selftest.
-- docs/SERVICE_API.md — protocol, startup switches, 9 Call APIs.
+- docs/SERVICE_API.md — protocol, startup switches, 10 Call APIs including edit (section 4.10).
 - docs/BUILD.md — build steps with CMake and MSYS2 UCRT64.
 - docs/PORTABLE.md — Windows x64 portable package layout, startup, SDL2 compatibility layer and rebuild steps.
 - portable/sdl2-lite/SDL2stub.lpr — minimal SDL2 ABI compatibility layer used by portable melt.exe (GPL-3.0-or-later).
@@ -39,3 +43,4 @@
 - Lazarus GUI demo selftest: 11 operations all OK, SELFTEST_RESULT=PASS.
 - Export output: 1920x1080 H.264 + AAC, 125 frames, about 5.01 s.
 - Windows x64 portable package: clean-PATH startup, service calls, `.mlt` save and MP4 export verified (1920x1080, H.264 + AAC, about 5.01 s, about 230 KB).
+- Built-in edit full flow (MP4 229,994 B), cancel flow (`cancelled`), GIF output (GIF89a 1920x1080 5 s), GIF input to MP4, and Pascal client Edit calls from FPC 3.2.2 and Delphi 37.0 all verified.

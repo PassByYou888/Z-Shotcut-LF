@@ -33,6 +33,9 @@
 - `SplitClip(const ClipId: string; Position: Integer; out Resp: string): Boolean`：在帧位置 `Position` 切分片段；响应 `data.result.left`、`right` 为新片段。
 - `SaveProject(const Path: string; out Resp: string): Boolean`：保存 `.mlt` 工程；`Path` 必须是绝对路径。
 - `ExportVideo(const TargetPath: string; out Resp: string; const Preset: string = 'default'; WaitSec: Integer = 600): Boolean`：导出视频；`TargetPath` 必须是带扩展名的绝对本地路径且目录已存在。
+- `Edit(const InputsJson, OutputPath: string; out Resp: string; const Preset: string = ''; const ProjectPath: string = ''; WaitSec: Integer = 0; TimeoutMs: UInt64 = SHOTCUT_LF_TIMEOUT_EDIT): Boolean`：打开内置交互编辑器，`InputsJson` 是输入素材路径的 JSON 数组文本（如 `'["<素材目录>/a.mp4","<素材目录>/b.gif"]'`），`OutputPath` 是带扩展名的绝对输出路径；`Preset` 留空时按扩展名自动选择（`.gif` 自动用 GIF 预设，其他用 `default`）；`WaitSec = 0` 表示不限制用户操作时间。用户在编辑器里点「完成并返回」（或 Ctrl+Enter）后函数返回，响应 `data.status` 为 `"completed"`、`data.output` 为导出文件、`data.size` 为字节数；用户取消时 `data.status` 为 `"cancelled"`、`data.output` 为 `null`。响应文本可按字符长度截断显示，但业务判定请使用完整 `Resp` 中的 `status` 字段。
+- `EditFile(const InputPath, OutputPath: string; out Resp: string; ...): Boolean`：单个输入文件的 `Edit` 便捷封装，其余参数同 `Edit`。
+- 常量：`SHOTCUT_LF_API_EDIT = 'edit'`、`SHOTCUT_LF_TIMEOUT_EDIT = 3600000`（1 小时传输超时，可通过 `TimeoutMs` 覆盖）。
 
 所有方法在传输或超时失败时返回 `False`，原因写入 `LastError`；传输成功但业务失败时返回 `True` 且 `Resp` 中 `"ok":false`，请用 `ShotcutLFReplyOk(Resp)` 判定业务成功，并在导出时同时检查 `"status"` 是否为 `"succeeded"`。
 
@@ -71,12 +74,25 @@ begin
     if not C.SplitClip(ClipId, 45, Resp) then Halt(2);
     if not C.SaveProject('<out-dir>\demo.mlt', Resp) then Halt(3);
     if not C.ExportVideo('<out-dir>\demo.mp4', Resp, 'default', 600) then Halt(4);
+
+    // 内置交互编辑器：弹出 Shotcut 原生窗口（默认中文、关闭自动更新）
+    // 用户点「完成并返回 (Ctrl+Enter)」后自动保存工程并导出；点「取消」/按 Esc 返回 cancelled
+    if not C.Edit('["<media-dir>\\clipA.mp4","<media-dir>\\clipB.mp4"]',
+      '<out-dir>\edited.mp4', Resp, '', '<out-dir>\edited.mlt', 0) then Halt(5);
   finally
     C.Disconnect;
     C.Free;
   end;
 end.
 ```
+
+CLI Demo 支持第三参数 `edit` 直接验证内置编辑链路：
+
+```powershell
+ZShotcutLFCLI.exe ipc:shotcut <输出目录> edit
+```
+
+此时输出目录需有 `clipA.mp4` 与 `clipB.mp4`，程序调用 `Edit` 把两段素材载入编辑器；在 Shotcut 窗口点「完成并返回」后生成 `pascal_edit.mlt` 与 `pascal_edit_out.mp4` 并打印 `CLI_EDIT_DONE`。
 
 ## 7. FPC 编译命令
 
@@ -102,3 +118,5 @@ fpc -Mdelphi -O1 -Fu clients\pascal -Fu clients\pascal\lf -FE out -FU out\units 
 - FPC 3.2.2 编译的 `ZShotcutLFCLI.exe`：对真实 Shotcut LF 服务完成建轨 → 追加 3 个片段 → 切分 → 保存 → 导出 → 退出，退出码 0。
 - Delphi 10.4（`dcc64`）编译的 `ZShotcutLFCLI.exe`：同样流程全部通过，退出码 0。
 - Lazarus/LCL 窗体 Demo：连接服务后逐按钮操作与 `--selftest` 全流程均通过，导出文件约 230 KB、1920x1080 H.264 + AAC。
+- 内置编辑器 `Edit`：FPC 3.2.2 与 Delphi 37.0（`dcc64`）编译的 CLI 均对真实 Shotcut LF 服务跑通 `edit` 模式——窗口加载 `clipA.mp4` + `clipB.mp4`，UI 自动化点击「完成并返回 (Ctrl+Enter)」后返回 `status:"completed"`、`size:229994`，输出 `pascal_edit.mlt` 与 `pascal_edit_out.mp4`，打印 `CLI_EDIT_DONE`。
+- 说明：Delphi 验证环境为 Embarcadero Studio 37.0（`dcc64`）；兼容代码路径与 10.4 一致。

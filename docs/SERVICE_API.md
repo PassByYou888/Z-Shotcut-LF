@@ -1,6 +1,6 @@
 # Z-Shotcut-LF 服务 API
 
-本文说明 Z-Shotcut-LF 通过 LingoFuse 对外暴露的服务：启动开关、协议信封、9 个 Call API 与错误码。
+本文说明 Z-Shotcut-LF 通过 LingoFuse 对外暴露的服务：启动开关、协议信封、10 个 Call API（含内置交互编辑器 `edit`）与错误码。
 
 ## 1. 启动开关
 
@@ -11,7 +11,13 @@ shotcut.exe --lf-service --lf-endpoint ipc:shotcut --lf-app Shotcut --noupgrade
 - `--lf-service`：启用 LingoFuse 服务发布；不传该参数时 Shotcut 行为与上游一致。
 - `--lf-endpoint <端点>`：LingoFuse 端点名，默认 `ipc:shotcut`。并行运行多个实例时请改用不同端点。
 - `--lf-app <App 名>`：LingoFuse App 名，默认 `Shotcut`。
-- `--noupgrade`：上游开关，跳过更新检查，无人值守场景建议加上。
+- `--noupgrade`：上游开关，跳过更新检查。本分支默认已关闭自动更新/升级提示（`noUpgrade()` 恒为 `true`），保留该参数用于兼容旧启动脚本。
+
+本分支的默认行为调整：
+
+- 界面语言默认固定为简体中文（`zh_CN`）；用户曾在设置中显式选择过其他语言时仍以用户保存的语言为准。
+- 自动更新检查与升级提示已关闭。
+- 不带 `--lf-service` 启动时仍是完整的独立 Shotcut 桌面编辑器，只是语言与更新行为按上述默认值生效。
 
 运行目录要求：
 
@@ -27,7 +33,7 @@ sequenceDiagram
   participant S as Shotcut 进程
   participant L as LingoFuse 服务
   P->>S: 启动 shotcut.exe --lf-service
-  S->>L: 后台线程创建服务并注册 9 个 Call
+  S->>L: 后台线程创建服务并注册 10 个 Call
   L-->>P: 可连接，UI 未就绪时返回 unavailable
   S->>S: 主窗口、翻译、媒体与 MLT 初始化完成
   S->>L: 标记 lfUiReady
@@ -80,6 +86,7 @@ sequenceDiagram
 - `save`：`path` 必填，`withRelativePaths` 可选；返回 `saved`、`file`、`revision`。
 - `export`：`target` 必填，`preset`、`overwrite`、`wait`、`timeout_s` 可选；返回任务快照与总体状态。
 - `shutdown`：无请求字段；返回 `{"stopping":true}`，约 0.6 秒后进程退出。
+- `edit`：`inputs`（或 `input`）与 `output` 必填；打开原生 Shotcut 内置编辑窗口，用户点击「完成并返回」（或按 Ctrl+Enter）后自动保存工程并导出，返回编辑结果；取消或按 Esc/关闭窗口返回 `cancelled`。
 ### 4.1 ping
 
 无参数。返回 `{"pong":true}`，用于存活探测。
@@ -142,6 +149,59 @@ sequenceDiagram
 
 无参数。启动 600 毫秒定时器后优雅退出 Shotcut 进程，返回 `{"stopping":true}`。
 
+### 4.10 edit（内置交互编辑器）
+
+`edit` 把 Shotcut 原生 GUI 当作一次性的“内置视频编辑器”打开：素材按顺序加载到时间线，界面切换为简化编辑布局，用户直接预览、切分、删除、添加素材或加滤镜，点顶部绿色按钮「完成并返回 (Ctrl+Enter)」（或按 Ctrl+Enter）后自动保存 `.mlt` 并导出，API 随即将输出文件路径返回给调用方。适合宿主程序（例如 GIF/视频素材库）在需要人工微调时弹出编辑器、确认后立即拿回成品。
+
+请求字段：
+
+- `inputs`：字符串数组，按顺序加载到时间线的素材路径（视频、GIF 等）；也兼容单个字符串 `input`。文件必须存在。
+- `output`：必填，带扩展名的绝对本地输出路径；所在目录必须已存在，且不能与任一输入文件相同。
+- `preset`：可选。省略时按输出扩展名自动选择：`.gif` → `stock:consumer/avformat/GIF`，`.webp` → `stock:consumer/avformat/webp`，`.webm` → `stock:consumer/avformat/webm`，其他 → `default`；也可传字面量 `gif`（不区分大小写）或完整 MLT consumer 名。
+- `project`：可选，保存编辑工程的 `.mlt` 绝对路径；省略时保存到配置目录的 `lf-edit-last.mlt`。
+- `overwrite`：可选，默认 `true`；输出文件已存在时是否覆盖。
+- `timeout_s`：可选，默认 `0`（不限制等待用户操作的时间）；大于 0 时超过该秒数仍未确认则结束编辑并返回 `timeout`。
+- `export_timeout_s`：可选，默认 `600`；用户确认后等待后台导出的最长时间。
+- `title`：可选，显示在窗口标题中的任务标题。
+
+界面与交互：
+
+- 窗口使用简体中文；隐藏原菜单栏、主工具条、状态栏与非必要停靠面板，只保留预览播放器、时间线（底部）、可开关的滤镜面板，以及自定义顶栏。
+- 顶栏按钮：`播放 / 暂停`、`切分`、`删除片段`、`撤销`、`重做`、`添加素材`、`滤镜`、`取消`、`完成并返回 (Ctrl+Enter)`。
+- `Ctrl+Enter` 等同于点击「完成并返回」；`Esc`、`取消` 按钮、关闭窗口均视为取消。
+- 输入为单个 `.mlt`/`.xml` 时直接打开该工程；否则新建工程并按顺序把输入素材追加到第一条视频轨。
+- 确认后先保存工程，再启动导出任务；导出成功返回 `completed`，导出失败返回 `export_failed`。
+- 编辑结束后编辑窗口隐藏，Shotcut 进程与服务保持存活，可继续下一次 `edit` 或其他 API 调用；需要退出时调用 `shutdown`。
+
+成功返回（`ok:true`）的 `data`：
+
+```json
+{
+  "status": "completed",
+  "completed": true,
+  "output": "<输出目录>/edited.mp4",
+  "project": "<输出目录>/edited.mlt",
+  "preset": "default",
+  "format": "mp4",
+  "size": 229994,
+  "jobs": [{ "id": "...", "type": "export", "status": "succeeded", "progress": 100 }]
+}
+```
+
+用户取消时：
+
+```json
+{
+  "status": "cancelled",
+  "cancelled": true,
+  "output": null,
+  "project": "<输出目录>/edited.mlt",
+  "preset": "default"
+}
+```
+
+常见错误：`invalid_request`（缺少 `inputs`/`output`、输出或工程不是绝对路径、输出/工程目录不存在、输出与输入相同、`timeout_s`/`export_timeout_s` 为负等）、`not_found`（输入素材不存在）、`busy`（已有一次编辑会话正在进行）、`load_failed`（素材或工程无法加载）、`export_failed`、`timeout`。用户取消属于正常业务结果，返回 `ok:true` 与 `status:"cancelled"`。
+
 ## 5. 调用示例
 
 使用 Python 直接走 LingoFuse 或任意客户端时，请求体就是上述 JSON 文本；以本仓库 Pascal 客户端为例：
@@ -155,7 +215,12 @@ C.AppendClip(0, '<media-dir>\clipA.mp4', Resp);
 C.SplitClip(ShotcutLFJsonString(Resp, 'id'), 45, Resp);
 C.SaveProject('<out-dir>\demo.mlt', Resp);
 C.ExportVideo('<out-dir>\demo.mp4', Resp, 'default', 600);
+// 打开内置编辑器，用户在窗口内编辑后点「完成并返回」，函数返回导出结果
+C.Edit('["<media-dir>\\clipA.mp4","<media-dir>\\clipB.mp4"]',
+  '<out-dir>\edited.mp4', Resp, '', '<out-dir>\edited.mlt', 0);
 C.ShutdownService(Resp);
 ```
+
+内置编辑器也可以输出 GIF：把 `output` 写成 `.gif` 并留空 `preset` 即可自动使用 GIF 导出预设；输入同样支持 GIF 文件。
 
 更多细节见 `docs/PASCAL_CLIENT.md` 与 `docs/DEMOS.md`。

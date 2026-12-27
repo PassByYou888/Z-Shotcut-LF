@@ -1,10 +1,10 @@
 # Z-Shotcut-LF — Shotcut Video Editor Exposed as a LingoFuse Service
 
-**Z-Shotcut-LF** is a fork of the open-source video editor [Shotcut](https://github.com/mltframework/shotcut) (Qt6 / C++, GPL-3.0-or-later). It adds a `--lf-service` command-line switch: when launched with that switch, Shotcut publishes a [LingoFuse](https://github.com/PassByYou888/LingoFuse) service (App name `Shotcut`, default endpoint `ipc:shotcut`) in the same process. Any external program with a LingoFuse client can then drive the editor: add tracks, append clips, split clips, save `.mlt` projects, export `.mp4` files, or call any built-in Shotcut API path through `invoke`. Shotcut remains a complete standalone desktop editor; launched with the switch it also works as a programmable video editing backend.
+**Z-Shotcut-LF** is a fork of the open-source video editor [Shotcut](https://github.com/mltframework/shotcut) (Qt6 / C++, GPL-3.0-or-later). It adds a `--lf-service` command-line switch: when launched with that switch, Shotcut publishes a [LingoFuse](https://github.com/PassByYou888/LingoFuse) service (App name `Shotcut`, default endpoint `ipc:shotcut`) in the same process. Any external program with a LingoFuse client can then drive the editor: add tracks, append clips, split clips, save `.mlt` projects, export `.mp4` files, or call any built-in Shotcut API path through `invoke`. It also provides the `edit` built-in interactive editor API: it opens the native Shotcut window with the input media loaded; when the user clicks the "Finish and Return" button in the custom top bar, the service saves the project and exports automatically and returns the edited video or GIF to the caller. The default UI language is Simplified Chinese and automatic updates are disabled; launched without switches it remains a complete standalone desktop editor.
 
 - Upstream baseline: `mltframework/shotcut` master, commit `3f9128f12a08f4ddb86bc68c8e3fb83743ea5513`
 - License: **GPL-3.0-or-later**, inherited from upstream (see `LICENSE` and `COPYING`)
-- First client: Pascal (verified with Lazarus / FPC 3.2.2 and Delphi 10.4)
+- First client: Pascal (verified with Lazarus / FPC 3.2.2 and Delphi 10.4+)
 - Portable package: a self-contained Windows x64 archive is attached to Releases; see `docs/PORTABLE.md`
 - Chinese documentation: `README.md`; machine-readable index: `llms.txt`
 
@@ -17,6 +17,7 @@
 | Timeline editing | `invoke` + Pascal wrapper | Tracks, clips, split and any built-in API |
 | Project save | `save` | Saves `.mlt` to an absolute path |
 | Video export | `export` | Waits for the job and returns job snapshots |
+| Built-in interactive editor | `edit` | Native UI edit; auto-export; cancel is normal |
 | Multi-language access | LingoFuse protocol v1 | Pascal client and two demos included |
 
 ## Architecture
@@ -42,7 +43,7 @@ flowchart LR
 - `demos/cli/` — Command-line smoke tool for both FPC (`.lpr`) and Delphi (`.dpr`).
 - `demos/lazarus_demo/` — Lazarus/LCL form demo (paired `.lfm` / `.pas`, supports `--selftest`).
 - `docs/` — Service API, build guide, portable package, Pascal client guide, demo walkthrough, upstream changes.
-- `portable/sdl2-lite/` — Lightweight SDL2 compatibility layer source used by the portable `melt.exe` (GPL-3.0-or-later).
+- `portable/sdl2-lite/` — Optional minimal SDL2 compatibility layer source (GPL-3.0-or-later, fallback for headless export-only scenarios; the portable package ships full SDL2+SDL3 to support the built-in editor preview).
 - `translations/`, `icons/`, etc. — Upstream resources, kept unmodified.
 
 ## Quick Start
@@ -88,6 +89,21 @@ end;
 
 See `docs/PASCAL_CLIENT.md` for the full method list and FPC/Delphi build commands, and `demos/lazarus_demo/README.md` for the GUI demo walkthrough.
 
+### 5. Built-in Video Editor (one API call for manual editing and return)
+
+The host starts Shotcut with `--lf-service`, then calls `edit`: inputs are loaded onto the timeline in order and the Shotcut window opens in a Simplified Chinese, simplified editing layout (preview player, timeline, optional Filters panel and a custom top bar only; original menus, main toolbar and other docks hidden). The user can preview/play, split, delete clips, undo/redo, add media or add filters, then click the green "Finish and Return (Ctrl+Enter)" button. The service saves the `.mlt` project, exports automatically, and the API returns the output path and size. Cancel, Esc or closing the window returns `cancelled` with no output.
+
+```pascal
+// Video output: Pascal client example (FPC / Delphi)
+C.Edit('["<media-dir>\\clipA.mp4","<media-dir>\\clipB.mp4"]',
+  '<out-dir>\\edited.mp4', Resp, '', '<out-dir>\\edited.mlt', 0);
+
+// GIF output: a .gif output with an empty Preset automatically uses the GIF export preset
+C.EditFile('<media-dir>\\anim.gif', '<out-dir>\\edited.gif', Resp);
+```
+
+See section 4.10 of `docs/SERVICE_API.md` for request fields, response shapes, timeouts and error codes. GIF input, GIF output and the full MP4 flow have all been verified (see Verified Results below). The CLI demo accepts a third parameter `edit`: `ZShotcutLFCLI.exe ipc:shotcut <out-dir> edit`.
+
 ## Verified Results
 
 - Toolchains: Windows x64; FPC 3.2.2 (Lazarus) and Delphi 10.4 (`dcc64`) both compile and pass end-to-end runs against a real Shotcut LF service.
@@ -96,14 +112,22 @@ See `docs/PASCAL_CLIENT.md` for the full method list and FPC/Delphi build comman
 - Export output: 1920x1080 H.264 + AAC, 125 frames, about 5.01 seconds, about 230 KB, finished in about 4 seconds.
 - Stability: the service starts listening before the main window is ready, becomes usable in about 4 seconds, and survives repeated launches without IPC deadlock.
 - Portable smoke test: with a clean PATH, startup, tracks, clips, split, `.mlt` save and 1920x1080 H.264+AAC MP4 export all pass; export takes about 4 seconds and produces about 230 KB, with zero missing MLT metadata warnings.
+- Built-in `edit` full flow (MP4, UI-automated click on "Finish and Return"): two inputs loaded, preview correct, project saved (~10 KB), export 1920x1080 H.264+AAC MP4 229,994 B, `status:"completed"`.
+- Built-in `edit` cancel flow: clicking Cancel returns `status:"cancelled"`, `output:null` in about 2 seconds, no output file, service stays alive.
+- Built-in `edit` GIF output: same inputs exported as GIF89a, 1920x1080, 5.00 s, 17,247,646 B, `status:"completed"`.
+- Built-in `edit` GIF input: a 1 s 320x180 GIF loaded and previewed correctly, exported to H.264 MP4 of 119,747 B.
+- Pascal client `Edit`: FPC 3.2.2 and Delphi 37.0 (`dcc64`) builds of `ZShotcutLFCLI.exe ... edit` both passed and returned a 229,994 B MP4.
+- Default Chinese UI and updates off: a fresh profile starts in Simplified Chinese and the upgrade check no longer runs.
 
 ## Known Limitations
 
 - No prebuilt binaries are in the repository itself; the Windows x64 portable package is distributed separately as a Release asset (see `docs/PORTABLE.md`). When building from source, MLT plugins and Qt/MLT/FFmpeg runtimes come from the build environment; on Windows, MLT expects its plugin directory at `..\lib\mlt` relative to the executable directory.
-- The portable package loads 15 core MLT plugins by default; 10 optional plugins live in `lib\mlt-optional\` and are not loaded by default, including `libmltsdl2.dll`, which requires the full SDL2 runtime.
+- The portable package loads 16 core MLT plugins by default (including `libmltsdl2.dll` for preview); 9 optional plugins live in `lib\mlt-optional\` and are not loaded by default. The package also ships `SDL2.dll` (sdl2-compat), `SDL3.dll` and the Qt Quick runtime so the built-in editor preview renders correctly.
 - Export requires `melt.exe` beside `shotcut.exe`.
 - `export` requires an absolute local `target` filename with an extension; `save` requires an absolute `path`.
 - Only the Pascal client and demos are bundled; other languages can speak LingoFuse protocol v1 directly with JSON.
+- `edit` requires a desktop window session for user interaction; after finishing or cancelling the window is hidden while the Shotcut service process stays alive (call `shutdown` or terminate it yourself); only one edit session can be active at a time (a concurrent call returns `busy`).
+- The portable package must include `app\share\translations\shotcut_zh_CN.qm` and the Qt Chinese translation files, otherwise the Chinese UI may fall back to English; see `docs/PORTABLE.md` and `docs/BUILD.md`.
 
 ## License and Third Parties
 
@@ -111,7 +135,7 @@ This project inherits **GPL-3.0-or-later** from Shotcut. Files under `lf/` and `
 
 ## Documentation Index
 
-- `docs/SERVICE_API.md` — Startup switches, envelope, 9 Call APIs and request fields.
+- `docs/SERVICE_API.md` — Startup switches, envelope, 10 Call APIs (including the `edit` built-in editor) and request fields.
 - `docs/BUILD.md` — Build steps, dependencies and install layout.
 - `docs/PORTABLE.md` — Windows x64 portable package layout, startup, SDL2 compatibility layer and rebuild steps.
 - `docs/PASCAL_CLIENT.md` — Pascal client methods, compilation and examples.
@@ -140,17 +164,18 @@ This project inherits **GPL-3.0-or-later** from Shotcut. Files under `lf/` and `
 
 Only the additions written for this project are counted; upstream Shotcut sources are excluded:
 
-- C++ service layer: 2 files, 731 lines, about 29 KB (`src/lf/lfservice.h`, `src/lf/lfservice.cpp`).
-- Pascal client and demos: 6 source files, 1439 lines (489 lines client; 132 lines FPC / Delphi CLI; 818 lines Lazarus form `.pas`, `.lfm`, `.lpr`).
+- C++ service layer: 2 files, 919 lines, about 39 KB (`src/lf/lfservice.h`, `src/lf/lfservice.cpp`).
+- Embedded editor and default-setting changes: about 586 lines (`src/mainwindow.h/.cpp`, `src/settings.cpp`).
+- Pascal client and demos: 6 source files, 1506 lines (532 lines client; 156 lines FPC / Delphi CLI; 818 lines Lazarus form `.pas`, `.lfm`, `.lpr`).
 - Portable SDL2 compatibility layer: 1 FPC source file, about 150 lines (`portable/sdl2-lite/SDL2stub.lpr`).
 - Bundled LingoFuse Pascal binding: 2 files, 3449 lines (MIT, not counted as project-written code).
-- Project documentation: about 900 lines (Chinese and English READMEs, `README-PORTABLE.md`, `docs/`, `demos/` guides and `llms.txt`).
+- Project documentation: about 1000 lines (Chinese and English READMEs, `README-PORTABLE.md`, `docs/`, `demos/` guides and `llms.txt`).
 - Total repository files: 3371 (the vast majority are upstream Shotcut snapshot files).
 
 ### Hypothetical AI Regeneration Cost Estimate
 
-- Assuming about 8 tokens per code line, roughly 2170 project-written source lines are about 17k tokens, and documentation adds about 7k tokens, for about 25k tokens before troubleshooting, verification and multi-turn context; a rough overall estimate is 40k to 60k tokens.
-- At a hypothetical blended API price (2 USD per million input tokens, 8 USD per million output tokens), regenerating the same increment would cost roughly 0.1 to 0.3 USD.
+- Assuming about 8 tokens per code line, roughly 3160 project-written source lines are about 25k tokens, and documentation adds about 8k tokens, for about 33k tokens before troubleshooting, verification and multi-turn context; a rough overall estimate is 50k to 70k tokens.
+- At a hypothetical blended API price (2 USD per million input tokens, 8 USD per million output tokens), regenerating the same increment would cost roughly 0.2 to 0.4 USD.
 - This is only a hypothetical estimate, not actual spending; the code was not necessarily generated entirely by AI; upstream Shotcut code volume is excluded.
 
 ## Demo List and Screenshots
