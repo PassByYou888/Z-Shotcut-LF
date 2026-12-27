@@ -145,7 +145,7 @@ end.
 - 便携 SDL2 兼容层：1 个 FPC 源文件，约 150 行（`portable/sdl2-lite/SDL2stub.lpr`）。
 - LingoFuse Pascal 绑定副本：2 个文件，3449 行（MIT，随包内置，不计入自写代码）。
 - 自有文档与说明：约 900 行（中英文 README、`README-PORTABLE.md`、`docs/`、`demos/` 说明与 `llms.txt`）。
-- 仓库文件总数：3370 个（其中绝大多数为上游 Shotcut 快照文件）。
+- 仓库文件总数：3371 个（其中绝大多数为上游 Shotcut 快照文件）。
 
 ### AI 重生成成本假设估算
 

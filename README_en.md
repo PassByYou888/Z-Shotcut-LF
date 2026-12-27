@@ -145,7 +145,7 @@ Only the additions written for this project are counted; upstream Shotcut source
 - Portable SDL2 compatibility layer: 1 FPC source file, about 150 lines (`portable/sdl2-lite/SDL2stub.lpr`).
 - Bundled LingoFuse Pascal binding: 2 files, 3449 lines (MIT, not counted as project-written code).
 - Project documentation: about 900 lines (Chinese and English READMEs, `README-PORTABLE.md`, `docs/`, `demos/` guides and `llms.txt`).
-- Total repository files: 3370 (the vast majority are upstream Shotcut snapshot files).
+- Total repository files: 3371 (the vast majority are upstream Shotcut snapshot files).
 
 ### Hypothetical AI Regeneration Cost Estimate
 
