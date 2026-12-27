@@ -58,3 +58,10 @@ docs/scripting-api/
 shotcut.code-workspace
 .qtcreator/
 Testing
+
+# Z-Shotcut-LF demo build outputs
+demos/cli/fpc_out/
+demos/cli/delphi_out/
+demos/lazarus_demo/bin/
+demos/lazarus_demo/lib/units/
+*.local
