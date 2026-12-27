@@ -46,10 +46,18 @@ Z-Shotcut-LF is a modified version of Shotcut. Modifications are listed in `docs
 - Role: logging library bundled in Shotcut's `src/` tree
 - License: LGPL-2.1
 
+## SDL2 (portable package)
+
+- Project: SDL — Simple DirectMedia Layer
+- Source: https://www.libsdl.org/
+- Role: `melt.exe` links against the SDL2 ABI for command-line conversion and optional SDL consumers
+- License: zlib
+- Portable package note: `app/SDL2.dll` is not the upstream SDL2 runtime. It is Z-Shotcut-LF's own minimal ABI compatibility layer built from `portable/sdl2-lite/SDL2stub.lpr` (GPL-3.0-or-later), implementing only the eight symbols imported by `melt.exe`. The optional full SDL2 runtime is not bundled by default; users who restore `lib/mlt-optional/libmltsdl2.dll` should provide a compatible official SDL2 runtime and comply with its zlib license.
+
 ## Other dependencies
 
 Shotcut also uses libraries such as frei0r, Rubber Band, zimg, fftw and others at build time. Their license notices are preserved in the upstream source tree and in the build environment. Binary redistributors are responsible for including all notices required by these components and for offering corresponding source where required by GPL/LGPL.
 
-## No binaries in this repository
+## Binaries and release assets
 
-This repository contains source code and documentation only. No prebuilt binaries, Qt/MLT/FFmpeg libraries or codec binaries are included.
+This repository contains source code and documentation; it does not store prebuilt binaries, Qt/MLT/FFmpeg libraries or codec binaries in Git. The Windows x64 portable package is published separately as a Release asset (built from this repository plus third-party runtime libraries) and includes this notice together with `LICENSE` and `COPYING`.

@@ -5,6 +5,7 @@
 - 上游基线：`mltframework/shotcut` master，提交 `3f9128f12a08f4ddb86bc68c8e3fb83743ea5513`
 - 仓库协议：沿用上游 **GPL-3.0-or-later**（见 `LICENSE` / `COPYING`）
 - 首批客户端：Pascal（Lazarus / FPC 3.2.2 与 Delphi 10.4 均实测通过）
+- 便携运行包：Release 附件提供 Windows x64 绿色包，解压即可运行，见 `docs/PORTABLE.md`
 - 英文说明：`README_en.md`；机器可读索引：`llms.txt`
 
 ## 能力一览
@@ -40,7 +41,8 @@ flowchart LR
 - `clients/pascal/` — Pascal 客户端单元与 LingoFuse Pascal 绑定副本。
 - `demos/cli/` — 命令行冒烟程序，FPC（`.lpr`）与 Delphi（`.dpr`）双入口。
 - `demos/lazarus_demo/` — Lazarus/LCL 窗体 Demo（`.lfm` + `.pas` 成对，支持 `--selftest`）。
-- `docs/` — 服务 API、构建、Pascal 客户端、Demo 点击路径、相对上游的改动说明。
+- `docs/` — 服务 API、构建、便携包、Pascal 客户端、Demo 点击路径、相对上游的改动说明。
+- `portable/sdl2-lite/` — 便携包 `melt.exe` 使用的轻量 SDL2 兼容层源码（GPL-3.0-or-later）。
 - `translations/`、`icons/`、`share` 等 — 上游原有资源，保持原样。
 
 ## 快速开始
@@ -55,7 +57,11 @@ flowchart LR
 shotcut.exe --lf-service --lf-endpoint ipc:shotcut --noupgrade
 ```
 
-### 3. 用 Pascal 客户端调用
+### 3. 直接运行便携包（Windows x64）
+
+Release 附件提供自足的 `Z-Shotcut-LF-Portable` 绿色包，内含 `shotcut.exe`、`melt.exe`、Qt6 / MLT / FFmpeg 运行库、MLT 插件与数据、LingoFuse 运行库、Pascal 客户端源码与文档。解压后无需安装 MSYS2、Qt 或 MLT，直接运行 `app\shotcut.exe --lf-service --noupgrade` 即可对外提供 LingoFuse 服务；目录布局、SDL2 兼容层与重建步骤见 `docs/PORTABLE.md`。
+
+### 4. 用 Pascal 客户端调用
 
 ```pascal
 uses Z.Shotcut.LF.Client;
@@ -89,22 +95,25 @@ end.
 - Lazarus 窗体 Demo 自检：11 个操作全部 `[OK]`，`SELFTEST_RESULT=PASS`。
 - 导出结果：1920x1080 H.264 + AAC，125 帧，时长约 5.01 秒，约 230 KB（约 4 秒完成）。
 - 稳定性：服务在 Shotcut 主窗口就绪前开始监听，约 4 秒可用，连续多轮启动无 IPC 死锁。
+- 便携包冒烟：纯净 PATH 下启动、建轨、追加片段、切分、保存 `.mlt`、导出 1920x1080 H.264+AAC MP4 全部通过，导出耗时约 4 秒、文件约 230 KB；MLT 元数据缺失告警为 0。
 
 ## 已知限制
 
-- 仓库不包含预编译二进制；MLT 插件与 Qt/MLT/FFmpeg 运行库需由构建环境提供，MLT 在 Windows 上要求插件目录位于程序目录的 `..\lib\mlt`。
+- 仓库本身不含预编译二进制；Windows x64 便携运行包作为 Release 附件单独分发（见 `docs/PORTABLE.md`）。源码构建时，MLT 插件与 Qt/MLT/FFmpeg 运行库需由构建环境提供，MLT 在 Windows 上要求插件目录位于程序目录的 `..\lib\mlt`。
+- 便携包默认只加载 15 个核心 MLT 插件，另 10 个可选插件放在 `lib\mlt-optional\` 且默认不加载；其中 `libmltsdl2.dll` 需要完整 SDL2 运行库。
 - 导出依赖与 `shotcut.exe` 同目录的 `melt.exe`。
 - `export` 的 `target` 必须是带扩展名的绝对本地路径；`save` 的 `path` 同理。
 - 当前仅内置 Pascal 客户端与 Demo；其他语言可直接按 LingoFuse 协议 v1 发 JSON 调用。
 
 ## 许可与第三方
 
-本项目沿用 Shotcut 上游 **GPL-3.0-or-later**。仓库内 `lf/` 与 `clients/pascal/lf/` 为 LingoFuse 绑定（MIT）。其余第三方组件与义务见 `THIRD_PARTY_NOTICES.md`。二次分发二进制时须同时满足 GPL 与各依赖库的许可要求。
+本项目沿用 Shotcut 上游 **GPL-3.0-or-later**。仓库内 `lf/` 与 `clients/pascal/lf/` 为 LingoFuse 绑定（MIT）；`portable/sdl2-lite/SDL2stub.lpr` 为项目自有的 SDL2 兼容层（GPL-3.0-or-later）。其余第三方组件与义务见 `THIRD_PARTY_NOTICES.md`。二次分发二进制时须同时满足 GPL 与各依赖库的许可要求。
 
 ## 文档索引
 
 - `docs/SERVICE_API.md` — 启动参数、协议信封、9 个 Call API 与请求字段。
 - `docs/BUILD.md` — 构建步骤、依赖与安装布局。
+- `docs/PORTABLE.md` — Windows x64 便携包布局、启动、SDL2 兼容层与重建步骤。
 - `docs/PASCAL_CLIENT.md` — Pascal 客户端接口、编译与示例。
 - `docs/DEMOS.md` — CLI 与 Lazarus Demo 的运行与点击路径。
 - `docs/UPSTREAM_CHANGES.md` — 相对上游基线的改动清单。
@@ -133,9 +142,10 @@ end.
 
 - C++ 服务层：2 个文件，731 行，约 29 KB（`src/lf/lfservice.h`、`src/lf/lfservice.cpp`）。
 - Pascal 客户端与 Demo：6 个源文件，1439 行（客户端 489 行；FPC / Delphi CLI 132 行；Lazarus 窗体 `.pas`、`.lfm`、`.lpr` 共 818 行）。
+- 便携 SDL2 兼容层：1 个 FPC 源文件，约 150 行（`portable/sdl2-lite/SDL2stub.lpr`）。
 - LingoFuse Pascal 绑定副本：2 个文件，3449 行（MIT，随包内置，不计入自写代码）。
-- 自有文档与说明：约 700 行（中英文 README、`docs/`、`demos/` 说明与 `llms.txt`）。
-- 仓库文件总数：3366 个（其中绝大多数为上游 Shotcut 快照文件）。
+- 自有文档与说明：约 900 行（中英文 README、`README-PORTABLE.md`、`docs/`、`demos/` 说明与 `llms.txt`）。
+- 仓库文件总数：3370 个（其中绝大多数为上游 Shotcut 快照文件）。
 
 ### AI 重生成成本假设估算
 

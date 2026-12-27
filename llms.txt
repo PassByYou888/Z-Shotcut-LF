@@ -26,6 +26,8 @@
 - demos/lazarus_demo/ — Lazarus/LCL form demo with click path and selftest.
 - docs/SERVICE_API.md — protocol, startup switches, 9 Call APIs.
 - docs/BUILD.md — build steps with CMake and MSYS2 UCRT64.
+- docs/PORTABLE.md — Windows x64 portable package layout, startup, SDL2 compatibility layer and rebuild steps.
+- portable/sdl2-lite/SDL2stub.lpr — minimal SDL2 ABI compatibility layer used by portable melt.exe (GPL-3.0-or-later).
 - docs/PASCAL_CLIENT.md — Pascal client methods and compile commands.
 - docs/DEMOS.md — demo run instructions and click paths.
 - docs/UPSTREAM_CHANGES.md — changes relative to upstream.
@@ -36,3 +38,4 @@
 - Windows x64: FPC 3.2.2 and Delphi 10.4 CLI demos pass end-to-end against a real Shotcut LF service.
 - Lazarus GUI demo selftest: 11 operations all OK, SELFTEST_RESULT=PASS.
 - Export output: 1920x1080 H.264 + AAC, 125 frames, about 5.01 s.
+- Windows x64 portable package: clean-PATH startup, service calls, `.mlt` save and MP4 export verified (1920x1080, H.264 + AAC, about 5.01 s, about 230 KB).

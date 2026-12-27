@@ -18,8 +18,9 @@ Z-Shotcut-LF 基于 Shotcut 上游 `master` 提交 `3f9128f12a08f4ddb86bc68c8e3f
 - `demos/cli/`：命令行冒烟程序源码、说明与构建脚本。
 - `demos/lazarus_demo/`：Lazarus/LCL 窗体 Demo 源码、说明与构建脚本。
 - `demos/README.md`：Demo 总览。
-- `README.md`、`README_en.md`、`llms.txt`、`LICENSE`、`THIRD_PARTY_NOTICES.md`：项目说明、机器可读索引、许可与第三方声明。
-- `docs/SERVICE_API.md`、`docs/BUILD.md`、`docs/PASCAL_CLIENT.md`、`docs/DEMOS.md`、`docs/UPSTREAM_CHANGES.md`：项目文档。
+- `portable/sdl2-lite/SDL2stub.lpr`、`portable/sdl2-lite/README.md`：便携包 `melt.exe` 使用的轻量 SDL2 兼容层源码与说明（不修改上游源码）。
+- `README.md`、`README_en.md`、`README-PORTABLE.md`、`llms.txt`、`LICENSE`、`THIRD_PARTY_NOTICES.md`：项目说明、便携包快速上手、机器可读索引、许可与第三方声明。
+- `docs/SERVICE_API.md`、`docs/BUILD.md`、`docs/PORTABLE.md`、`docs/PASCAL_CLIENT.md`、`docs/DEMOS.md`、`docs/UPSTREAM_CHANGES.md`：项目文档。
 
 ## 3. 关键实现要点
 
@@ -28,6 +29,7 @@ Z-Shotcut-LF 基于 Shotcut 上游 `master` 提交 `3f9128f12a08f4ddb86bc68c8e3f
 - 所有编辑调用经 Qt 主线程执行，保持与界面线程模型一致。
 - `export` 使用 Shotcut 既有导出任务系统，调用方只需等待同步结果。
 - 导出依赖同目录 `melt.exe`；Windows 上 MLT 插件目录需位于程序目录的 `..\lib\mlt`。
+- 便携包通过 `app/` + 包根 `lib/mlt` / `share/mlt` 的目录布局适配上游 WINDOWS_DEPLOY 与 MLT NODEPLOY 路径约定，不改写上游源码；`app/SDL2.dll` 为自有的最小 SDL2 兼容层，仅实现 `melt.exe` 导入的 8 个符号，详细说明见 `docs/PORTABLE.md`。
 
 ## 4. 许可义务
 

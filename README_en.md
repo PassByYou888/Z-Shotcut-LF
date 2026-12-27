@@ -5,6 +5,7 @@
 - Upstream baseline: `mltframework/shotcut` master, commit `3f9128f12a08f4ddb86bc68c8e3fb83743ea5513`
 - License: **GPL-3.0-or-later**, inherited from upstream (see `LICENSE` and `COPYING`)
 - First client: Pascal (verified with Lazarus / FPC 3.2.2 and Delphi 10.4)
+- Portable package: a self-contained Windows x64 archive is attached to Releases; see `docs/PORTABLE.md`
 - Chinese documentation: `README.md`; machine-readable index: `llms.txt`
 
 ## Capabilities
@@ -40,7 +41,8 @@ flowchart LR
 - `clients/pascal/` — Pascal client unit and a copy of the LingoFuse Pascal binding.
 - `demos/cli/` — Command-line smoke tool for both FPC (`.lpr`) and Delphi (`.dpr`).
 - `demos/lazarus_demo/` — Lazarus/LCL form demo (paired `.lfm` / `.pas`, supports `--selftest`).
-- `docs/` — Service API, build guide, Pascal client guide, demo walkthrough, upstream changes.
+- `docs/` — Service API, build guide, portable package, Pascal client guide, demo walkthrough, upstream changes.
+- `portable/sdl2-lite/` — Lightweight SDL2 compatibility layer source used by the portable `melt.exe` (GPL-3.0-or-later).
 - `translations/`, `icons/`, etc. — Upstream resources, kept unmodified.
 
 ## Quick Start
@@ -55,7 +57,11 @@ Follow `docs/BUILD.md` to build and install with CMake and the MSYS2 UCRT64 tool
 shotcut.exe --lf-service --lf-endpoint ipc:shotcut --noupgrade
 ```
 
-### 3. Call it from Pascal
+### 3. Run the portable package (Windows x64)
+
+The Release assets include a self-contained `Z-Shotcut-LF-Portable` archive with `shotcut.exe`, `melt.exe`, Qt6 / MLT / FFmpeg runtimes, MLT plugins and data, the LingoFuse runtime, Pascal client sources and documentation. After extraction no MSYS2, Qt or MLT installation is required; run `app\shotcut.exe --lf-service --noupgrade` to expose the LingoFuse service. See `docs/PORTABLE.md` for layout, the SDL2 compatibility layer and rebuild steps.
+
+### 4. Call it from Pascal
 
 ```pascal
 uses Z.Shotcut.LF.Client;
@@ -89,22 +95,25 @@ See `docs/PASCAL_CLIENT.md` for the full method list and FPC/Delphi build comman
 - Lazarus GUI demo selftest: 11 operations all `[OK]`, `SELFTEST_RESULT=PASS`.
 - Export output: 1920x1080 H.264 + AAC, 125 frames, about 5.01 seconds, about 230 KB, finished in about 4 seconds.
 - Stability: the service starts listening before the main window is ready, becomes usable in about 4 seconds, and survives repeated launches without IPC deadlock.
+- Portable smoke test: with a clean PATH, startup, tracks, clips, split, `.mlt` save and 1920x1080 H.264+AAC MP4 export all pass; export takes about 4 seconds and produces about 230 KB, with zero missing MLT metadata warnings.
 
 ## Known Limitations
 
-- No prebuilt binaries are shipped; MLT plugins and Qt/MLT/FFmpeg runtime libraries come from the build environment. On Windows, MLT expects its plugin directory at `..\lib\mlt` relative to the executable directory.
+- No prebuilt binaries are in the repository itself; the Windows x64 portable package is distributed separately as a Release asset (see `docs/PORTABLE.md`). When building from source, MLT plugins and Qt/MLT/FFmpeg runtimes come from the build environment; on Windows, MLT expects its plugin directory at `..\lib\mlt` relative to the executable directory.
+- The portable package loads 15 core MLT plugins by default; 10 optional plugins live in `lib\mlt-optional\` and are not loaded by default, including `libmltsdl2.dll`, which requires the full SDL2 runtime.
 - Export requires `melt.exe` beside `shotcut.exe`.
 - `export` requires an absolute local `target` filename with an extension; `save` requires an absolute `path`.
 - Only the Pascal client and demos are bundled; other languages can speak LingoFuse protocol v1 directly with JSON.
 
 ## License and Third Parties
 
-This project inherits **GPL-3.0-or-later** from Shotcut. Files under `lf/` and `clients/pascal/lf/` are the LingoFuse binding (MIT). See `THIRD_PARTY_NOTICES.md` for other components and obligations. Redistributing binaries must satisfy GPL and all dependency licenses.
+This project inherits **GPL-3.0-or-later** from Shotcut. Files under `lf/` and `clients/pascal/lf/` are the LingoFuse binding (MIT). `portable/sdl2-lite/SDL2stub.lpr` is the project's own SDL2 compatibility layer (GPL-3.0-or-later). See `THIRD_PARTY_NOTICES.md` for other components and obligations. Redistributing binaries must satisfy GPL and all dependency licenses.
 
 ## Documentation Index
 
 - `docs/SERVICE_API.md` — Startup switches, envelope, 9 Call APIs and request fields.
 - `docs/BUILD.md` — Build steps, dependencies and install layout.
+- `docs/PORTABLE.md` — Windows x64 portable package layout, startup, SDL2 compatibility layer and rebuild steps.
 - `docs/PASCAL_CLIENT.md` — Pascal client methods, compilation and examples.
 - `docs/DEMOS.md` — CLI and Lazarus demo usage and click paths.
 - `docs/UPSTREAM_CHANGES.md` — Changes relative to the upstream baseline.
@@ -133,9 +142,10 @@ Only the additions written for this project are counted; upstream Shotcut source
 
 - C++ service layer: 2 files, 731 lines, about 29 KB (`src/lf/lfservice.h`, `src/lf/lfservice.cpp`).
 - Pascal client and demos: 6 source files, 1439 lines (489 lines client; 132 lines FPC / Delphi CLI; 818 lines Lazarus form `.pas`, `.lfm`, `.lpr`).
+- Portable SDL2 compatibility layer: 1 FPC source file, about 150 lines (`portable/sdl2-lite/SDL2stub.lpr`).
 - Bundled LingoFuse Pascal binding: 2 files, 3449 lines (MIT, not counted as project-written code).
-- Project documentation: about 700 lines (Chinese and English READMEs, `docs/`, `demos/` guides and `llms.txt`).
-- Total repository files: 3366 (the vast majority are upstream Shotcut snapshot files).
+- Project documentation: about 900 lines (Chinese and English READMEs, `README-PORTABLE.md`, `docs/`, `demos/` guides and `llms.txt`).
+- Total repository files: 3370 (the vast majority are upstream Shotcut snapshot files).
 
 ### Hypothetical AI Regeneration Cost Estimate
 
