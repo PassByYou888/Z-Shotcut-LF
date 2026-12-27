@@ -4,6 +4,7 @@ program zshotcut_lf_demo;
 
 uses
   Interfaces, Forms, mainform;
+{$R *.res}
 
 begin
   RequireDerivedFormResource := True;
