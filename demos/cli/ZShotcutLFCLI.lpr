@@ -51,6 +51,17 @@ begin
       Log('[FAIL] service Shotcut not reachable on ' + ep);
       Halt(1);
     end;
+    if (ParamCount >= 3) and SameText(ParamStr(3), 'edit') then
+    begin
+      Log('[edit] opening embedded editor; confirm in the Shotcut window');
+      Step('edit', C.Edit('["' + ShotcutLFJsonEscape(clipA) + '","' +
+        ShotcutLFJsonEscape(clipB) + '"]',
+        IncludeTrailingPathDelimiter(outDir) + 'pascal_edit_out.mp4', resp, '',
+        IncludeTrailingPathDelimiter(outDir) + 'pascal_edit.mlt', 0), resp);
+      Log('CLI_EDIT_DONE');
+    end;
+    if not ((ParamCount >= 3) and SameText(ParamStr(3), 'edit')) then
+    begin
     Step('info', C.Info(resp), resp);
     Step('state', C.State(resp), resp);
     Step('addTrack video', C.AddTrack('video', 'V1', resp), resp);
@@ -64,6 +75,7 @@ begin
     Step('save', C.SaveProject(IncludeTrailingPathDelimiter(outDir) + 'pascal_smoke.mlt', resp), resp);
     Step('export', C.ExportVideo(IncludeTrailingPathDelimiter(outDir) + 'pascal_smoke.mp4', resp, 'default', 180), resp);
     Log('CLI_SMOKE_DONE');
+    end;
     C.ShutdownService(resp);
   finally
     C.Free;

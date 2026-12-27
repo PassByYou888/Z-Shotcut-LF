@@ -43,6 +43,7 @@ const
   SHOTCUT_LF_TIMEOUT_INFO     = 15000;
   SHOTCUT_LF_TIMEOUT_INVOKE   = 60000;
   SHOTCUT_LF_TIMEOUT_EXPORT   = 620000;
+  SHOTCUT_LF_TIMEOUT_EDIT     = 3600000; // interactive editing can take a long time
 
   SHOTCUT_LF_API_PING      = 'ping';
   SHOTCUT_LF_API_INFO      = 'info';
@@ -52,6 +53,7 @@ const
   SHOTCUT_LF_API_OPEN      = 'open';
   SHOTCUT_LF_API_SAVE      = 'save';
   SHOTCUT_LF_API_EXPORT    = 'export';
+  SHOTCUT_LF_API_EDIT      = 'edit';
   SHOTCUT_LF_API_SHUTDOWN  = 'shutdown';
 
 type
@@ -112,6 +114,17 @@ type
     function SaveProject(const Path: string; out Resp: string): Boolean;
     function ExportVideo(const TargetPath: string; out Resp: string;
       const Preset: string = 'default'; WaitSec: Integer = 600): Boolean;
+    { Open the interactive embedded Shotcut editor on InputsJson (a JSON array
+      of absolute media paths), wait for the user to click "Finish and Return"
+      (or Cancel), and return the exported file in data.output. Preset '' lets
+      the service infer from the output extension (.gif/.webp/.webm/default). }
+    function Edit(const InputsJson, OutputPath: string; out Resp: string;
+      const Preset: string = ''; const ProjectPath: string = '';
+      WaitSec: Integer = 0; TimeoutMs: UInt64 = SHOTCUT_LF_TIMEOUT_EDIT): Boolean;
+    { Convenience wrapper for a single input file. }
+    function EditFile(const InputPath, OutputPath: string; out Resp: string;
+      const Preset: string = ''; const ProjectPath: string = '';
+      WaitSec: Integer = 0; TimeoutMs: UInt64 = SHOTCUT_LF_TIMEOUT_EDIT): Boolean;
 
     property Endpoint: string read FEndpoint;
     property AppName: string read FAppName;
@@ -522,6 +535,38 @@ begin
     '","preset":"' + ShotcutLFJsonEscape(Preset) +
     '","overwrite":true,"wait":true,"timeout_s":' + IntToStr(WaitSec) + '}',
     Resp, SHOTCUT_LF_TIMEOUT_EXPORT);
+end;
+
+function TShotcutLFClient.Edit(const InputsJson, OutputPath: string;
+  out Resp: string; const Preset, ProjectPath: string; WaitSec: Integer;
+  TimeoutMs: UInt64): Boolean;
+var
+  req, inputs: string;
+begin
+  inputs := Trim(InputsJson);
+  if inputs = '' then
+  begin
+    FLastError := 'Edit requires a JSON array of input paths';
+    Result := False;
+    Exit;
+  end;
+  req := '{"inputs":' + inputs +
+    ',"output":"' + ShotcutLFJsonEscape(OutputPath) +
+    '","overwrite":true,"timeout_s":' + IntToStr(WaitSec);
+  if Preset <> '' then
+    req := req + ',"preset":"' + ShotcutLFJsonEscape(Preset) + '"';
+  if ProjectPath <> '' then
+    req := req + ',"project":"' + ShotcutLFJsonEscape(ProjectPath) + '"';
+  req := req + '}';
+  Result := CallApi(SHOTCUT_LF_API_EDIT, req, Resp, TimeoutMs);
+end;
+
+function TShotcutLFClient.EditFile(const InputPath, OutputPath: string;
+  out Resp: string; const Preset, ProjectPath: string; WaitSec: Integer;
+  TimeoutMs: UInt64): Boolean;
+begin
+  Result := Edit('["' + ShotcutLFJsonEscape(InputPath) + '"]', OutputPath, Resp,
+    Preset, ProjectPath, WaitSec, TimeoutMs);
 end;
 
 function ShotcutLFCall(const Client: TShotcutLFClient; const Api: string;
