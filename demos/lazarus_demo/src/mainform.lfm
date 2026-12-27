@@ -9,6 +9,7 @@ object frmMain: TfrmMain
   Color = clBtnFace
   Font.CharSet = DEFAULT_CHARSET
   Font.Height = -16
+  Font.Quality = fqCleartypeNatural
   Font.Name = 'Tahoma'
   Font.Style = []
   Position = poScreenCenter
@@ -75,6 +76,7 @@ object frmMain: TfrmMain
       Width = 180
       Caption = '状态：未连接'
       Font.Height = -16
+      Font.Quality = fqCleartypeNatural
       Font.Name = 'Tahoma'
       Font.Style = [fsBold]
       ParentFont = False
@@ -97,6 +99,7 @@ object frmMain: TfrmMain
       Width = 150
       Caption = '一键演示'
       Font.Height = -16
+      Font.Quality = fqCleartypeNatural
       Font.Name = 'Tahoma'
       Font.Style = [fsBold]
       ParentFont = False
@@ -210,6 +213,7 @@ object frmMain: TfrmMain
     Width = 960
     Align = alClient
     Font.Height = -16
+    Font.Quality = fqCleartypeNatural
     Font.Name = 'Consolas'
     ParentFont = False
     ReadOnly = True
