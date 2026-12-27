@@ -64,4 +64,4 @@ shotcut.exe --lf-service --lf-endpoint ipc:shotcut --noupgrade
 2. 运行 `demos/cli` 编译出的 `ZShotcutLFCLI.exe ipc:shotcut <输出目录>`，看到 `CLI_SMOKE_DONE` 且生成 `.mlt` 与 `.mp4`。
 3. 运行 `ZShotcutLFDemo.exe --selftest=<日志> --outdir=<输出目录> --endpoint=ipc:shotcut`，日志末尾为 `SELFTEST_RESULT=PASS`。
 4. 用 `ffprobe` 等工具确认导出文件为带视频轨与音频轨的 MP4。
-5. 内置编辑器验收：启动服务后运行 `ZShotcutLFCLI.exe ipc:shotcut <输出目录> edit`（或在客户端调用 `Edit`），确认：窗口为简体中文、原菜单/工具条隐藏、自定义顶栏含「取消」与「完成并返回 (Ctrl+Enter)」、预览显示真实画面、时间线已加载输入素材；点击「完成并返回」后生成 `pascal_edit.mlt` 与 `pascal_edit_out.mp4`，输出 `CLI_EDIT_DONE`；另跑一次取消流程确认返回 `cancelled`。
+5. 内置编辑器验收：启动服务后运行 `ZShotcutLFCLI.exe ipc:shotcut <输出目录> edit`（或在客户端调用 `Edit`），确认：窗口为简体中文、原菜单/工具条隐藏、自定义顶栏含状态胶囊、绿色「完成并导出并返回 (Ctrl+Enter)」与「取消」、顶栏下方有单行中文操作引导条、预览显示真实画面、时间线已加载输入素材；点击「完成并导出并返回」后先出现全窗口导出遮罩（显示输出文件名、不显示本机路径，Jobs 等面板不弹出），导出完成自动关闭编辑窗口并生成 `pascal_edit.mlt` 与 `pascal_edit_out.mp4`，输出 `CLI_EDIT_DONE`；另跑一次取消流程确认返回 `cancelled`。

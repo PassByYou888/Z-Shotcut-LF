@@ -42,7 +42,7 @@ ZShotcutLFCLI.exe ipc:shotcut <输出目录>
 ZShotcutLFCLI.exe ipc:shotcut <输出目录> edit
 ```
 
-程序调用 `Edit` 加载 `clipA.mp4` 与 `clipB.mp4`，Shotcut 弹出简体中文的内置编辑器窗口；用户在窗口点「完成并返回 (Ctrl+Enter)」后自动保存 `pascal_edit.mlt` 并导出 `pascal_edit_out.mp4`，程序打印 `CLI_EDIT_DONE` 并关闭服务。使用 UI 自动化测试时，按钮名为 `完成并返回 (Ctrl+Enter)` 或 `取消`。
+程序调用 `Edit` 加载 `clipA.mp4` 与 `clipB.mp4`，Shotcut 弹出简体中文的内置编辑器窗口；用户在窗口点「完成并导出并返回 (Ctrl+Enter)」后自动保存 `pascal_edit.mlt` 并导出 `pascal_edit_out.mp4`，程序打印 `CLI_EDIT_DONE` 并关闭服务。使用 UI 自动化测试时，按钮名为 `完成并导出并返回 (Ctrl+Enter)` 或 `取消`。
 
 编译：FPC 用 `build_fpc.ps1`，Delphi 用 `build_delphi.ps1`；也可按 `demos/cli/README.md` 中的命令行手动编译。
 

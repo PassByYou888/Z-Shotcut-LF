@@ -206,6 +206,11 @@ private:
     void updateDecklinkActions();
     void syncTimelineKeyframesZoom(double scale);
     void setupEmbeddedBar();
+    void setupEmbeddedGuide();
+    void setupEmbeddedOverlay();
+    void updateEmbeddedOverlayGeometry();
+    void showEmbeddedExportOverlay();
+    void hideEmbeddedExportOverlay();
     void applyEmbeddedLayout();
     void restoreNormalLayout();
     void setEmbeddedButtonsEnabled(bool enabled);
@@ -265,6 +270,12 @@ private:
     HdrPreviewWindow *m_hdrPreviewWindow{nullptr};
     bool m_syncingZoom{false};
     QToolBar *m_embeddedToolBar{nullptr};
+    QToolBar *m_embeddedGuideBar{nullptr};
+    QLabel *m_embeddedGuideLabel{nullptr};
+    QLabel *m_embeddedOverlayTitle{nullptr};
+    QLabel *m_embeddedOverlayDetail{nullptr};
+    QLabel *m_embeddedOverlayFile{nullptr};
+    QWidget *m_embeddedOverlay{nullptr};
     QLabel *m_embeddedHintLabel{nullptr};
     QPushButton *m_embeddedConfirmButton{nullptr};
     QPushButton *m_embeddedCancelButton{nullptr};

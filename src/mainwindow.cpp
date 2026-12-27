@@ -3698,21 +3698,24 @@ void MainWindow::setupEmbeddedBar()
     m_embeddedToolBar->setFloatable(false);
     m_embeddedToolBar->setContextMenuPolicy(Qt::PreventContextMenu);
     m_embeddedToolBar->setStyleSheet(
-        QStringLiteral("QToolBar{background:#111827;border:0;border-bottom:1px solid #374151;"
-                       "padding:6px 10px;spacing:8px;}"));
+        QStringLiteral("QToolBar{background:#0f172a;border:0;border-bottom:1px solid #334155;"
+                       "padding:7px 12px;spacing:8px;}"));
 
     auto *bar = new QWidget(m_embeddedToolBar);
+    bar->setMinimumHeight(34);
     auto *layout = new QHBoxLayout(bar);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(8);
 
-    auto *brand = new QLabel(QStringLiteral("Z-Shotcut-LF 视频编辑器"), bar);
+    auto *brand = new QLabel(QStringLiteral("● Z-Shotcut-LF 视频编辑器"), bar);
     brand->setStyleSheet(
-        QStringLiteral("color:#f9fafb;font-size:14px;font-weight:700;padding-right:8px;"));
+        QStringLiteral("color:#f8fafc;font-size:15px;font-weight:700;padding-right:8px;"));
     layout->addWidget(brand);
 
     m_embeddedHintLabel = new QLabel(bar);
-    m_embeddedHintLabel->setStyleSheet(QStringLiteral("color:#d1d5db;font-size:13px;"));
+    m_embeddedHintLabel->setStyleSheet(
+        QStringLiteral("color:#dbeafe;background:#1e3a8a;border:1px solid #3b82f6;"
+                       "border-radius:10px;padding:3px 10px;font-size:13px;font-weight:600;"));
     layout->addWidget(m_embeddedHintLabel);
     layout->addStretch(1);
 
@@ -3721,13 +3724,13 @@ void MainWindow::setupEmbeddedBar()
                                     const QString &hover) -> QPushButton * {
         auto *button = new QPushButton(text, bar);
         button->setCursor(Qt::PointingHandCursor);
-        button->setMinimumHeight(30);
+        button->setMinimumHeight(32);
         button->setStyleSheet(
             QStringLiteral(
                 "QPushButton{background:%1;color:#f9fafb;border:1px solid #4b5563;"
                 "border-radius:6px;padding:0 12px;font-size:13px;font-weight:600;}"
                 "QPushButton:hover{background:%2;}"
-                "QPushButton:disabled{background:#374151;color:#9ca3af;border-color:#4b5563;}")
+                "QPushButton:disabled{background:#334155;color:#94a3b8;border-color:#475569;}")
                 .arg(normal, hover));
         layout->addWidget(button);
         return button;
@@ -3812,13 +3815,24 @@ void MainWindow::setupEmbeddedBar()
     m_embeddedCancelButton = makeButton(QStringLiteral("取消"),
                                         QStringLiteral("#7f1d1d"),
                                         QStringLiteral("#991b1b"));
+    m_embeddedCancelButton->setToolTip(
+        QStringLiteral("取消本次编辑并返回调用程序，不导出文件（Esc）"));
     connect(m_embeddedCancelButton, &QPushButton::clicked, this, [this]() {
         cancelEmbeddedEdit();
     });
 
-    m_embeddedConfirmButton = makeButton(QStringLiteral("完成并返回 (Ctrl+Enter)"),
+    m_embeddedConfirmButton = makeButton(QStringLiteral("完成并导出并返回 (Ctrl+Enter)"),
                                          QStringLiteral("#16a34a"),
                                          QStringLiteral("#15803d"));
+    m_embeddedConfirmButton->setMinimumHeight(34);
+    m_embeddedConfirmButton->setStyleSheet(
+        QStringLiteral("QPushButton{background:#16a34a;color:#ffffff;border:1px solid #86efac;"
+                       "border-radius:7px;padding:0 16px;font-size:14px;font-weight:800;}"
+                       "QPushButton:hover{background:#15803d;}"
+                       "QPushButton:disabled{background:#334155;color:#94a3b8;"
+                       "border-color:#475569;}"));
+    m_embeddedConfirmButton->setToolTip(
+        QStringLiteral("自动保存工程并导出当前编辑结果；导出完成后关闭编辑窗口并返回调用程序（Ctrl+Enter）"));
     connect(m_embeddedConfirmButton, &QPushButton::clicked, this, [this]() {
         onEmbeddedConfirmClicked();
     });
@@ -3840,6 +3854,164 @@ void MainWindow::setupEmbeddedBar()
     });
 }
 
+void MainWindow::setupEmbeddedGuide()
+{
+    if (m_embeddedGuideBar)
+        return;
+
+    m_embeddedGuideBar = new QToolBar(QStringLiteral("操作提示"), this);
+    m_embeddedGuideBar->setObjectName(QStringLiteral("lfEmbeddedGuideBar"));
+    m_embeddedGuideBar->setMovable(false);
+    m_embeddedGuideBar->setFloatable(false);
+    m_embeddedGuideBar->setContextMenuPolicy(Qt::PreventContextMenu);
+    m_embeddedGuideBar->setStyleSheet(
+        QStringLiteral("QToolBar{background:#1e293b;border:0;border-bottom:1px solid #334155;"
+                       "padding:6px 12px;spacing:8px;}"));
+    m_embeddedGuideBar->setMinimumHeight(44);
+    m_embeddedGuideBar->setMaximumHeight(46);
+
+    auto *panel = new QWidget(m_embeddedGuideBar);
+    auto *layout = new QHBoxLayout(panel);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(10);
+
+    auto *tag = new QLabel(QStringLiteral("操作提示"), panel);
+    tag->setAlignment(Qt::AlignCenter);
+    tag->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    tag->setStyleSheet(
+        QStringLiteral("background:#f59e0b;color:#111827;border-radius:4px;"
+                       "padding:3px 9px;font-size:12px;font-weight:800;"));
+    layout->addWidget(tag, 0, Qt::AlignVCenter);
+
+    m_embeddedGuideLabel = new QLabel(panel);
+    m_embeddedGuideLabel->setTextFormat(Qt::RichText);
+    m_embeddedGuideLabel->setWordWrap(false);
+    m_embeddedGuideLabel->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    m_embeddedGuideLabel->setStyleSheet(
+        QStringLiteral("color:#e2e8f0;font-size:13px;"));
+    m_embeddedGuideLabel->setText(QStringLiteral(
+        "<b style='color:#fbbf24;'>① 在下方时间线剪辑素材</b>（切分 / 删除片段 / 撤销 / 添加素材）"
+        "&nbsp;&nbsp;<b style='color:#fbbf24;'>② 完成后点右上角绿色「完成并导出并返回」</b>，"
+        "自动保存并导出，随后<b style='color:#86efac;'>关闭窗口并返回你的程序</b>。"));
+    layout->addWidget(m_embeddedGuideLabel, 1, Qt::AlignVCenter);
+
+    auto *shortcut = new QLabel(QStringLiteral("Ctrl + Enter"), panel);
+    shortcut->setAlignment(Qt::AlignCenter);
+    shortcut->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    shortcut->setStyleSheet(
+        QStringLiteral("background:#0f172a;color:#93c5fd;border:1px solid #334155;"
+                       "border-radius:4px;padding:2px 7px;font-size:12px;font-weight:600;"));
+    layout->addWidget(shortcut, 0, Qt::AlignVCenter);
+
+    m_embeddedGuideBar->addWidget(panel);
+    addToolBarBreak(Qt::TopToolBarArea);
+    addToolBar(Qt::TopToolBarArea, m_embeddedGuideBar);
+    m_embeddedGuideBar->hide();
+}
+
+void MainWindow::setupEmbeddedOverlay()
+{
+    if (m_embeddedOverlay)
+        return;
+    QWidget *host = centralWidget();
+    if (!host)
+        host = this;
+    auto *overlay = new QWidget(host);
+    overlay->setObjectName(QStringLiteral("lfEmbeddedOverlay"));
+    overlay->setAttribute(Qt::WA_StyledBackground, true);
+    overlay->setStyleSheet(
+        QStringLiteral("QWidget#lfEmbeddedOverlay{background:rgba(2,6,23,210);}"));
+    overlay->hide();
+
+    auto *outer = new QVBoxLayout(overlay);
+    outer->setContentsMargins(24, 24, 24, 24);
+    outer->addStretch(1);
+
+    auto *card = new QFrame(overlay);
+    card->setObjectName(QStringLiteral("lfEmbeddedExportCard"));
+    card->setFixedWidth(620);
+    card->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    card->setStyleSheet(
+        QStringLiteral("QFrame#lfEmbeddedExportCard{background:#0f172a;border:1px solid #475569;"
+                       "border-radius:14px;}"));
+
+    auto *cardLayout = new QVBoxLayout(card);
+    cardLayout->setContentsMargins(28, 24, 28, 24);
+    cardLayout->setSpacing(12);
+
+    m_embeddedOverlayTitle = new QLabel(QStringLiteral("正在导出编辑结果…"), card);
+    m_embeddedOverlayTitle->setAlignment(Qt::AlignCenter);
+    m_embeddedOverlayTitle->setStyleSheet(
+        QStringLiteral("color:#f8fafc;font-size:22px;font-weight:800;"));
+    cardLayout->addWidget(m_embeddedOverlayTitle);
+
+    m_embeddedOverlayDetail = new QLabel(
+        QStringLiteral("正在保存工程并导出视频，完成后自动关闭窗口并返回你的程序。"),
+        card);
+    m_embeddedOverlayDetail->setAlignment(Qt::AlignCenter);
+    m_embeddedOverlayDetail->setWordWrap(false);
+    m_embeddedOverlayDetail->setStyleSheet(
+        QStringLiteral("color:#cbd5e1;font-size:13px;"));
+    cardLayout->addWidget(m_embeddedOverlayDetail);
+
+    m_embeddedOverlayFile = new QLabel(card);
+    m_embeddedOverlayFile->setAlignment(Qt::AlignCenter);
+    m_embeddedOverlayFile->setWordWrap(false);
+    m_embeddedOverlayFile->setStyleSheet(
+        QStringLiteral("color:#86efac;font-size:13px;font-weight:600;"));
+    cardLayout->addWidget(m_embeddedOverlayFile);
+
+    auto *progress = new QProgressBar(card);
+    progress->setRange(0, 0);
+    progress->setTextVisible(false);
+    progress->setFixedHeight(10);
+    progress->setStyleSheet(
+        QStringLiteral("QProgressBar{background:#1e293b;border:0;border-radius:5px;}"
+                       "QProgressBar::chunk{background:#22c55e;border-radius:5px;}"));
+    cardLayout->addWidget(progress);
+
+    outer->addWidget(card, 0, Qt::AlignHCenter);
+    outer->addStretch(1);
+    m_embeddedOverlay = overlay;
+}
+
+void MainWindow::updateEmbeddedOverlayGeometry()
+{
+    if (!m_embeddedOverlay)
+        return;
+    QWidget *host = m_embeddedOverlay->parentWidget();
+    if (host)
+        m_embeddedOverlay->setGeometry(host->rect());
+}
+
+void MainWindow::showEmbeddedExportOverlay()
+{
+    if (!m_embeddedOverlay)
+        setupEmbeddedOverlay();
+    if (!m_embeddedOverlay)
+        return;
+    const QList<QDockWidget *> docks = findChildren<QDockWidget *>();
+    for (QDockWidget *dock : docks) {
+        if (dock != m_timelineDock && dock != m_filtersDock && dock->isVisible())
+            dock->hide();
+    }
+    if (m_embeddedOverlayFile) {
+        const QString name = QFileInfo(m_embeddedOutputPath).fileName();
+        m_embeddedOverlayFile->setText(name.isEmpty()
+                                           ? QStringLiteral("导出完成后将自动返回调用程序")
+                                           : QStringLiteral("输出文件：%1").arg(name));
+    }
+    updateEmbeddedOverlayGeometry();
+    m_embeddedOverlay->show();
+    m_embeddedOverlay->raise();
+}
+
+void MainWindow::hideEmbeddedExportOverlay()
+{
+    if (m_embeddedOverlay)
+        m_embeddedOverlay->hide();
+}
+
 void MainWindow::applyEmbeddedLayout()
 {
     if (!m_embeddedMode)
@@ -3855,13 +4027,25 @@ void MainWindow::applyEmbeddedLayout()
 
     if (!m_embeddedToolBar)
         setupEmbeddedBar();
+    setupEmbeddedGuide();
 
     ui->menuBar->hide();
     ui->mainToolBar->hide();
     ui->statusBar->hide();
     const QList<QDockWidget *> docks = findChildren<QDockWidget *>();
-    for (QDockWidget *dock : docks)
+    for (QDockWidget *dock : docks) {
         dock->hide();
+        if (dock != m_timelineDock && dock != m_filtersDock
+            && !dock->property("lfEmbeddedHideGuard").toBool()) {
+            dock->setProperty("lfEmbeddedHideGuard", true);
+            connect(dock, &QDockWidget::visibilityChanged, this, [this, dock](bool visible) {
+                if (visible && m_embeddedMode && dock != m_timelineDock
+                    && dock != m_filtersDock) {
+                    QTimer::singleShot(0, dock, [dock]() { dock->hide(); });
+                }
+            });
+        }
+    }
 
     addDockWidget(Qt::BottomDockWidgetArea, m_timelineDock);
     m_timelineDock->show();
@@ -3872,6 +4056,9 @@ void MainWindow::applyEmbeddedLayout()
 
     m_embeddedToolBar->show();
     m_embeddedToolBar->raise();
+    m_embeddedGuideBar->show();
+    m_embeddedGuideBar->raise();
+    hideEmbeddedExportOverlay();
     if (m_embeddedConfirmShortcut)
         m_embeddedConfirmShortcut->setEnabled(m_embeddedPhase == QLatin1String("editing"));
     if (m_embeddedCancelShortcut)
@@ -3882,6 +4069,9 @@ void MainWindow::restoreNormalLayout()
 {
     if (m_embeddedToolBar)
         m_embeddedToolBar->hide();
+    if (m_embeddedGuideBar)
+        m_embeddedGuideBar->hide();
+    hideEmbeddedExportOverlay();
     if (m_embeddedConfirmShortcut)
         m_embeddedConfirmShortcut->setEnabled(false);
     if (m_embeddedCancelShortcut)
@@ -4077,12 +4267,18 @@ QJsonObject MainWindow::beginEmbeddedEdit(const QJsonObject &options)
     activateWindow();
     applyEmbeddedLayout();
     setEmbeddedButtonsEnabled(true);
+    hideEmbeddedExportOverlay();
     if (m_embeddedConfirmButton)
-        m_embeddedConfirmButton->setText(QStringLiteral("完成并返回 (Ctrl+Enter)"));
+        m_embeddedConfirmButton->setText(QStringLiteral("完成并导出并返回 (Ctrl+Enter)"));
     if (m_embeddedHintLabel) {
         m_embeddedHintLabel->setText(
-            QStringLiteral("已加载 %1 个素材，编辑完成后点击“完成并返回”")
-                .arg(absoluteInputs.size()));
+            QStringLiteral("正在编辑 · 已加载 %1 个素材").arg(absoluteInputs.size()));
+    }
+    if (m_embeddedGuideLabel) {
+        m_embeddedGuideLabel->setText(QStringLiteral(
+            "<b style='color:#fbbf24;'>① 在下方时间线剪辑素材</b>（切分 / 删除片段 / 撤销 / 添加素材）"
+            "&nbsp;&nbsp;<b style='color:#fbbf24;'>② 完成后点右上角绿色「完成并导出并返回」</b>，"
+            "自动保存并导出，随后<b style='color:#86efac;'>关闭窗口并返回你的程序</b>。"));
     }
     if (m_player)
         m_player->pause();
@@ -4127,6 +4323,10 @@ void MainWindow::cancelEmbeddedEdit()
     setEmbeddedButtonsEnabled(false);
     if (m_embeddedHintLabel)
         m_embeddedHintLabel->setText(QStringLiteral("已取消，正在返回…"));
+    if (m_embeddedGuideLabel) {
+        m_embeddedGuideLabel->setText(QStringLiteral(
+            "<b style='color:#fca5a5;'>已取消</b>：本次编辑不会导出文件，正在关闭窗口并返回你的程序…"));
+    }
     if (m_embeddedConfirmShortcut)
         m_embeddedConfirmShortcut->setEnabled(false);
     if (m_embeddedCancelShortcut)
@@ -4138,6 +4338,7 @@ void MainWindow::finishEmbeddedEdit(bool ok, const QString &error)
     Q_UNUSED(error)
     if (m_player)
         m_player->pause();
+    hideEmbeddedExportOverlay();
     unsetCursor();
     restoreNormalLayout();
     m_embeddedMode = false;
@@ -4167,12 +4368,20 @@ void MainWindow::onEmbeddedConfirmClicked()
     }
     m_embeddedPhase = QStringLiteral("confirmed");
     setEmbeddedButtonsEnabled(false);
+    if (m_embeddedConfirmButton)
+        m_embeddedConfirmButton->setText(QStringLiteral("正在导出…"));
     if (m_embeddedHintLabel)
-        m_embeddedHintLabel->setText(QStringLiteral("正在导出编辑结果，请稍候…"));
+        m_embeddedHintLabel->setText(QStringLiteral("正在导出，完成后自动返回…"));
+    if (m_embeddedGuideLabel) {
+        m_embeddedGuideLabel->setText(QStringLiteral(
+            "<b style='color:#86efac;'>正在导出：</b>已保存工程，正在导出编辑结果；"
+            "完成后窗口会自动关闭并返回你的程序，请稍候…"));
+    }
     if (m_embeddedConfirmShortcut)
         m_embeddedConfirmShortcut->setEnabled(false);
     if (m_embeddedCancelShortcut)
         m_embeddedCancelShortcut->setEnabled(false);
+    showEmbeddedExportOverlay();
     setCursor(Qt::WaitCursor);
 }
 
@@ -4279,6 +4488,8 @@ void MainWindow::resizeEvent(QResizeEvent *event)
 {
     QMainWindow::resizeEvent(event);
     adjustMainToolbar();
+    if (m_embeddedOverlay && m_embeddedOverlay->isVisible())
+        updateEmbeddedOverlayGeometry();
 }
 
 void MainWindow::on_actionOpenOther_triggered()

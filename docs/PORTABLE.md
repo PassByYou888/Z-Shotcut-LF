@@ -63,7 +63,7 @@ Z-Shotcut-LF-Portable/
 - `invoke`：调用 `timeline.addTrack`、`timeline.appendClip`、`timeline.splitClip`、`timeline.tracks`、`timeline.clips` 等内置 API。
 - `open`、`save`：打开或保存 `.mlt` 工程。
 - `export`：导出视频并等待任务结束。
-- `edit`：打开内置交互编辑器（默认中文、隐藏原菜单/工具条，只保留简化编辑界面与自定义顶栏），用户点「完成并返回」后自动保存工程并导出视频或 GIF 返回调用方，点「取消」/按 Esc/关闭窗口返回 `cancelled`。
+- `edit`：打开内置交互编辑器（默认中文、隐藏原菜单/工具条，只保留简化编辑界面与自定义顶栏），用户点「完成并导出并返回」后自动保存工程并导出视频或 GIF 返回调用方，点「取消」/按 Esc/关闭窗口返回 `cancelled`。
 - `shutdown`：优雅退出。
 
 编辑器的默认界面为简体中文，自动更新已关闭。`app\share\translations\` 必须带 `shotcut_zh_CN.qm`、`shotcut_zh_TW.qm`、`qt_zh_CN.qm`、`qtbase_zh_CN.qm`（见 `docs/BUILD.md`）。内置编辑器需要桌面窗口会话供用户操作；编辑完成/取消后窗口隐藏而进程保持存活，由调用方 `shutdown` 退出。
@@ -84,7 +84,8 @@ Pascal 客户端源码在 `clients/`，用法见 `docs/PASCAL_CLIENT.md`；其�
 
 内置编辑器在相同便携布局下的补充验证（运行目录来自同一套便携包组成文件，纯净 PATH + 独立 `--appdata`）：
 
-- MP4 编辑全流程：`edit` 加载两段输入素材，预览区显示真实视频画面，时间线出现两段片段，自定义顶栏为中文且原菜单/工具条隐藏；点击「完成并返回 (Ctrl+Enter)」后返回 `status:"completed"`、`size:229994`，工程 `edit_mp4.mlt` 9,918 B，导出耗时约 4 秒。
+- MP4 编辑全流程：`edit` 加载两段输入素材，预览区显示真实视频画面，时间线出现两段片段，自定义顶栏为中文且原菜单/工具条隐藏；点击「完成并导出并返回 (Ctrl+Enter)」后返回 `status:"completed"`、`size:229994`，工程 `edit_mp4.mlt` 9,918 B，导出耗时约 4 秒。
+- 引导界面验收（v0.1.3）：纯净 PATH 下窗口顶栏显示「● Z-Shotcut-LF 视频编辑器」、状态胶囊「正在编辑 · 已加载 2 个素材」与绿色「完成并导出并返回 (Ctrl+Enter)」；顶栏下方单行引导条提示先剪辑素材、完成后点击绿色按钮；UI 自动化点击后约 0.5 秒出现导出遮罩（「正在导出编辑结果…」、输出文件名 `pascal_edit_out.mp4`、进度条），Jobs 等非必要面板不再弹出且不显示本机路径；导出完成自动关闭编辑窗口，返回 `completed`、`size:229994`（1920x1080 25fps 5.0 秒 H.264 MP4）、工程 `pascal_edit.mlt` 10,016 B。
 - 取消流程：点击「取消」约 2 秒返回 `status:"cancelled"`、`output:null`，不产生输出文件，服务仍存活。
 - GIF 输出：`preset` 留空、输出 `.gif` 自动使用 GIF 预设，产出 GIF89a 1920x1080、5.00 秒、17,247,646 B。
 - GIF 输入：1 秒 320x180 GIF 正常载入预览，确认后导出 H.264 MP4 119,747 B。
@@ -99,7 +100,7 @@ Pascal 客户端源码在 `clients/`，用法见 `docs/PASCAL_CLIENT.md`；其�
 - `Qt6Quick*.dll`、`Qt6Qml*.dll`、Qt6 Quick Controls 样式与 `share/qt6/plugins/multimedia/ffmpegmediaplugin.dll`：Qt Quick 时间线、滤镜面板与预览控件的运行依赖；缺少时 QQuickWidget 会报 `QQuickWidget::Error`，界面显示空白或旧帧。
 - 中文翻译：`app/share/translations/` 内的 `shotcut_zh_CN.qm`、`shotcut_zh_TW.qm`、`qt_zh_CN.qm`、`qtbase_zh_CN.qm` 等，保证默认中文生效。
 
-以上组合已在纯净 PATH（仅 `app/` 与 Windows 系统目录）下实测：内置编辑器窗口正确显示简体中文顶栏、真实视频预览画面与两段素材时间线，点「完成并返回」后导出 1920x1080 H.264+AAC MP4（229,994 B），且 `melt.exe` 正常结束无挂起。
+以上组合已在纯净 PATH（仅 `app/` 与 Windows 系统目录）下实测：内置编辑器窗口正确显示简体中文顶栏、真实视频预览画面与两段素材时间线，点「完成并导出并返回」后导出 1920x1080 H.264+AAC MP4（229,994 B），且 `melt.exe` 正常结束无挂起。
 
 仓库中 `portable/sdl2-lite/SDL2stub.lpr` 仍保留为可选的最小 SDL2 兼容层源码（只实现 `melt.exe -version` 等无预览场景所需的 8 个符号）；本便携包为支持内置编辑器预览，不使用该桩，而使用上述完整 SDL2+SDL3。若在极端无显示主机上 `melt.exe` 因完整 SDL2 初始化阻塞，可临时将 `app/SDL2.dll` 换回该桩（仅影响预览，不影响纯导出）。
 
@@ -119,7 +120,7 @@ QmlImports = share/qt6/qml
 Translations = share/qt6/translations
 ```
 
-6. 按第 4 节流程做启动、编辑、保存与导出冒烟，并执行一次 `edit` 内置编辑器验收（确认中文界面、自定义顶栏、真实视频预览、完成并返回与取消），再压缩为 ZIP。
+6. 按第 4 节流程做启动、编辑、保存与导出冒烟，并执行一次 `edit` 内置编辑器验收（确认中文界面、自定义顶栏、真实视频预览、完成并导出并返回与取消），再压缩为 ZIP。
 
 ## 7. 许可
 

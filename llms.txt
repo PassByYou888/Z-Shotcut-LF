@@ -2,7 +2,7 @@
 
 > Shotcut video editor exposed as a LingoFuse service for external programs (Pascal first), GPL-3.0-or-later.
 >
-> Includes a built-in interactive editor API (`edit`): opens the native Shotcut window (Simplified Chinese default, auto-update disabled, simplified layout with a custom top bar over preview + timeline); the user edits and clicks "Finish and Return" (Ctrl+Enter), then the service saves the project, exports video/GIF/WebM/WebP and returns the output.
+> Includes a built-in interactive editor API (`edit`): opens the native Shotcut window (Simplified Chinese default, auto-update disabled, simplified layout with a custom top bar, status pill and one-line Chinese guide bar over preview + timeline); the user edits and clicks the green "Finish, Export and Return" button (Ctrl+Enter), an export overlay with the output filename appears while the project is saved and exported, then the window closes automatically and the service returns the exported video/GIF/WebM/WebP to the caller.
 
 ## Overview
 

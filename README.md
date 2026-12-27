@@ -1,6 +1,6 @@
 # Z-Shotcut-LF — 可被 LingoFuse 服务化操控的 Shotcut 视频编辑器
 
-**Z-Shotcut-LF** 基于开源视频剪辑软件 [Shotcut](https://github.com/mltframework/shotcut)（Qt6 / C++，GPL-3.0-or-later）做二次开发：给 `shotcut.exe` 增加 `--lf-service` 启动参数，进程启动后在后台发布一个 [LingoFuse](https://github.com/PassByYou888/LingoFuse) 服务（App 名 `Shotcut`，默认端点 `ipc:shotcut`），外部任意语言程序通过 LingoFuse 客户端就能向它发指令：建轨、追加片段、切分、保存 `.mlt` 工程、导出 `.mp4`，或经 `invoke` 调用 Shotcut 内置 API 的任意路径。另提供 `edit` 内置交互编辑器 API：调用后弹出 Shotcut 原生窗口加载素材，用户点顶部「完成并返回」按钮即自动保存工程并导出，调用方直接拿回编辑好的视频或 GIF。Shotcut 默认界面为简体中文并已关闭自动更新；不带参数启动时仍是完整的独立桌面剪辑软件。
+**Z-Shotcut-LF** 基于开源视频剪辑软件 [Shotcut](https://github.com/mltframework/shotcut)（Qt6 / C++，GPL-3.0-or-later）做二次开发：给 `shotcut.exe` 增加 `--lf-service` 启动参数，进程启动后在后台发布一个 [LingoFuse](https://github.com/PassByYou888/LingoFuse) 服务（App 名 `Shotcut`，默认端点 `ipc:shotcut`），外部任意语言程序通过 LingoFuse 客户端就能向它发指令：建轨、追加片段、切分、保存 `.mlt` 工程、导出 `.mp4`，或经 `invoke` 调用 Shotcut 内置 API 的任意路径。另提供 `edit` 内置交互编辑器 API：调用后弹出 Shotcut 原生窗口加载素材，用户点顶部「完成并导出并返回」按钮即自动保存工程并导出，调用方直接拿回编辑好的视频或 GIF。Shotcut 默认界面为简体中文并已关闭自动更新；不带参数启动时仍是完整的独立桌面剪辑软件。
 
 - 上游基线：`mltframework/shotcut` master，提交 `3f9128f12a08f4ddb86bc68c8e3fb83743ea5513`
 - 仓库协议：沿用上游 **GPL-3.0-or-later**（见 `LICENSE` / `COPYING`）
@@ -91,7 +91,11 @@ end.
 
 ### 5. 内置视频编辑器（一次 API 调用完成人工编辑并返回）
 
-宿主程序先启动带 `--lf-service` 的 Shotcut，然后调用 `edit`：素材按顺序载入时间线，Shotcut 窗口以简体中文的简化编辑界面出现（只保留预览区、时间线、可选滤镜面板和自定义顶栏，隐藏原菜单/主工具条/非必要面板）。用户可以直接预览播放、切分、删除片段、撤销/重做、添加素材或加滤镜，然后点击顶栏绿色按钮「完成并返回 (Ctrl+Enter)」；服务自动保存 `.mlt` 工程并导出，API 返回输出文件路径与大小。点「取消」、按 Esc 或关闭窗口则返回 `cancelled`，不产生输出。
+宿主程序先启动带 `--lf-service` 的 Shotcut，然后调用 `edit`：素材按顺序载入时间线，Shotcut 窗口以简体中文的简化编辑界面出现（只保留预览区、时间线、可选滤镜面板和自定义顶栏，隐藏原菜单/主工具条/非必要面板）。窗口顶栏显示状态胶囊，其下方固定显示单行操作引导条，提示用户先剪辑素材、完成后点右上角绿色「完成并导出并返回」。用户可以直接预览播放、切分、删除片段、撤销/重做、添加素材或加滤镜，然后点击该按钮（或按 Ctrl+Enter）；服务自动保存 `.mlt` 工程，界面显示「正在导出编辑结果…」遮罩、输出文件名与进度，导出完成后关闭窗口并返回输出文件路径与大小。点「取消」、按 Esc 或关闭窗口则返回 `cancelled`，不产生输出。
+
+![内置编辑器操作引导条与绿色确认按钮](docs/images/embedded_editor_guide.png)
+
+![点击确认后的导出遮罩](docs/images/embedded_editor_exporting.png)
 
 ```pascal
 // 视频输出：Pascal 客户端示例（FPC / Delphi 通用）
@@ -112,7 +116,8 @@ C.EditFile('<media-dir>\\anim.gif', '<out-dir>\\edited.gif', Resp);
 - 导出结果：1920x1080 H.264 + AAC，125 帧，时长约 5.01 秒，约 230 KB（约 4 秒完成）。
 - 稳定性：服务在 Shotcut 主窗口就绪前开始监听，约 4 秒可用，连续多轮启动无 IPC 死锁。
 - 便携包冒烟：纯净 PATH 下启动、建轨、追加片段、切分、保存 `.mlt`、导出 1920x1080 H.264+AAC MP4 全部通过，导出耗时约 4 秒、文件约 230 KB；MLT 元数据缺失告警为 0。
-- 内置编辑器 `edit` 全流程（MP4，UI 自动化点击「完成并返回」）：两段输入素材加载、预览画面正确、工程保存约 10 KB、导出 1920x1080 H.264+AAC MP4 229,994 B，`status:"completed"`。
+- 内置编辑器 `edit` 全流程（MP4，UI 自动化点击「完成并导出并返回」）：两段输入素材加载、预览画面正确、工程保存约 10 KB、导出 1920x1080 H.264+AAC MP4 229,994 B，`status:"completed"`。
+- 内置编辑器界面引导验收（v0.1.3）：纯净 PATH 下启动便携包，窗口出现单行中文操作引导条、绿色「完成并导出并返回 (Ctrl+Enter)」按钮与状态胶囊；UI 自动化点击后约 0.5 秒显示导出遮罩（显示输出文件名且不泄露本机路径），Jobs 等停靠面板不再弹出；导出完成自动关闭编辑窗口并返回 `completed`，输出 1920x1080 25fps 5.0 秒 MP4（229,994 B）。
 - 内置编辑器取消流程：点击「取消」约 2 秒内返回 `status:"cancelled"`、`output:null`，不产生输出文件，服务保持存活。
 - 内置编辑器 GIF 输出：同一组素材导出 GIF89a，1920x1080、5.00 秒、17,247,646 B，`status:"completed"`。
 - 内置编辑器 GIF 输入：GIF 素材 1 秒 320x180 载入预览正常，确认后导出 H.264 MP4 119,747 B。

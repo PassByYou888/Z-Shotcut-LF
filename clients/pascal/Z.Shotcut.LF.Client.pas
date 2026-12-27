@@ -115,7 +115,7 @@ type
     function ExportVideo(const TargetPath: string; out Resp: string;
       const Preset: string = 'default'; WaitSec: Integer = 600): Boolean;
     { Open the interactive embedded Shotcut editor on InputsJson (a JSON array
-      of absolute media paths), wait for the user to click "Finish and Return"
+      of absolute media paths), wait for the user to click "Finish, Export and Return"
       (or Cancel), and return the exported file in data.output. Preset '' lets
       the service infer from the output extension (.gif/.webp/.webm/default). }
     function Edit(const InputsJson, OutputPath: string; out Resp: string;

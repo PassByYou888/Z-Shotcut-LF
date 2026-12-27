@@ -15,7 +15,7 @@
 
 ## 能做什么
 
-服务就绪后，任意语言的 LingoFuse 客户端（App 名 `Shotcut`，端点 `ipc:shotcut`）可调用：`ping`、`info`、`state`、`capabilities`、`invoke`、`open`、`save`、`export`、`edit`、`shutdown`。其中 `invoke` 可完成建轨、追加片段、切分等时间线操作；`export` 同步等待导出完成；`edit` 打开内置交互编辑器（默认中文、简化布局与自定义顶栏），用户点「完成并返回 (Ctrl+Enter)」后自动保存工程并导出视频或 GIF 返回调用方，点「取消」/按 Esc/关闭窗口返回 `cancelled`。详见 `docs/SERVICE_API.md`，Pascal 客户端见 `clients/` 与 `docs/PASCAL_CLIENT.md`。
+服务就绪后，任意语言的 LingoFuse 客户端（App 名 `Shotcut`，端点 `ipc:shotcut`）可调用：`ping`、`info`、`state`、`capabilities`、`invoke`、`open`、`save`、`export`、`edit`、`shutdown`。其中 `invoke` 可完成建轨、追加片段、切分等时间线操作；`export` 同步等待导出完成；`edit` 打开内置交互编辑器（默认中文、简化布局与自定义顶栏），用户点「完成并导出并返回 (Ctrl+Enter)」后自动保存工程并导出视频或 GIF 返回调用方，点「取消」/按 Esc/关闭窗口返回 `cancelled`。详见 `docs/SERVICE_API.md`，Pascal 客户端见 `clients/` 与 `docs/PASCAL_CLIENT.md`。
 
 ## 目录速览
 
