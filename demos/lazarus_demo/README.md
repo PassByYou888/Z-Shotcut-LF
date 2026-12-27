@@ -52,6 +52,12 @@ shotcut.exe --lf-service --lf-endpoint ipc:shotcut_demo --noupgrade
 
 典型点击路径：启动 Shotcut LF 服务 → 双击 `bin\ZShotcutLFDemo.exe` → 点「连接服务」→ 等状态显示「服务在线」→ 点「一键演示」→ 在日志框看到全部 `[OK]` 后，在 `bin\` 下得到 `demo_out.mlt` 与 `demo_out.mp4`。
 
+## 运行截图
+
+点击「连接服务」「查询信息」「查询状态」后，窗口显示服务在线与返回的 JSON 摘要（仅截取该 Demo 窗口客户区）：
+
+![Z-Shotcut-LF Pascal Demo 运行截图](../../docs/images/lazarus_demo.png)
+
 ## 命令行自检模式
 
 不点界面也可以自检：

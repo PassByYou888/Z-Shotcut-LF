@@ -110,3 +110,54 @@ end.
 - `docs/UPSTREAM_CHANGES.md` — 相对上游基线的改动清单。
 - `THIRD_PARTY_NOTICES.md` — 第三方组件与许可说明。
 - `llms.txt` — 供大模型与自动化工具快速定位文档。
+## 项目依赖关系
+
+- 上游项目：Shotcut（`mltframework/shotcut`，GPL-3.0-or-later）；本项目在其快照上增加 LingoFuse 服务层。
+- 构建工具链：CMake、MSYS2 UCRT64（GCC 与 Ninja / Make）、Qt 6、MLT 7、FFmpeg；步骤见 `docs/BUILD.md`。
+- 运行时依赖：`shotcut.exe` 同目录的 `melt.exe` 与 `lib/CuteLogger.dll`；LingoFuse 运行库 `LingoFuse64.dll`、`z_ipc_64.dll`、`mimalloc64.dll`、`mimalloc-redirect.dll`；Windows 上 MLT 插件目录位于程序目录上级的 `..\lib\mlt`，并需 Qt / MLT / FFmpeg 运行库位于 PATH 或程序目录中。
+- Pascal 端：Lazarus / FPC 3.2.2 或 Delphi 10.4+；客户端单元只依赖随仓库内置的 MIT 许可 LingoFuse Pascal 绑定，不依赖其他 Z 系库。
+- 相关项目：[Shotcut](https://github.com/mltframework/shotcut)、[MLT Framework](https://github.com/mltframework/mlt)、[LingoFuse](https://github.com/PassByYou888/LingoFuse)。
+
+## token / 统计
+
+### 技术体系构成
+
+- 服务层：C/C++（Shotcut 内置 API 与 LingoFuse C 绑定，`src/lf`）。
+- 编辑器主体：Qt 6 / C++（上游 Shotcut，未重写）。
+- 外部接入：LingoFuse 协议 v1，服务化启动参数 `--lf-service` / `--lf-endpoint` / `--lf-app`。
+- 客户端与 Demo：Pascal（Lazarus / FPC 主路径，Delphi 兼容 CLI）。
+
+### 代码量统计
+
+以下只统计本项目相对上游新增或自行编写的部分，不含上游 Shotcut 既有源码：
+
+- C++ 服务层：2 个文件，731 行，约 29 KB（`src/lf/lfservice.h`、`src/lf/lfservice.cpp`）。
+- Pascal 客户端与 Demo：6 个源文件，1439 行（客户端 489 行；FPC / Delphi CLI 132 行；Lazarus 窗体 `.pas`、`.lfm`、`.lpr` 共 818 行）。
+- LingoFuse Pascal 绑定副本：2 个文件，3449 行（MIT，随包内置，不计入自写代码）。
+- 自有文档与说明：约 700 行（中英文 README、`docs/`、`demos/` 说明与 `llms.txt`）。
+- 仓库文件总数：3366 个（其中绝大多数为上游 Shotcut 快照文件）。
+
+### AI 重生成成本假设估算
+
+- 假设按每行代码平均 8 token 粗估，自写源码约 2170 行约合 1.7 万 token，文档约 0.7 万 token，合计约 2.5 万 token；加上排障、验证与多轮对话上下文，粗略按 4 万至 6 万 token 估算。
+- 若按假设的 API 综合单价（输入 2 美元 / 百万 token、输出 8 美元 / 百万 token）计算，重生成同等规模增量约合 0.1 至 0.3 美元量级。
+- 以上仅为假设性估算，不代表实际发生费用，代码不一定全部由 AI 生成；上游 Shotcut 自身代码量未计入。
+
+## Demo 列表与运行截图
+
+- Lazarus / FPC 窗体 Demo（主路径）：`demos/lazarus_demo/`，连接真实 Shotcut LF 服务后依次执行 查询信息 → 查询状态 → 建轨 → 追加片段 → 切分 → 保存 → 导出，支持界面点击与 `--selftest` 自检。下图为点击「连接服务」「查询信息」「查询状态」后的真实运行截图（仅截取该 Demo 窗口客户区）：
+
+![Z-Shotcut-LF Lazarus 窗体 Demo 运行截图](docs/images/lazarus_demo.png)
+
+- Delphi 兼容 Demo：`demos/cli/ZShotcutLFCLI.dpr`，与 FPC 版同逻辑，用于命令行冒烟与兼容性验证，无界面截图。
+- FPC 命令行冒烟 Demo：`demos/cli/ZShotcutLFCLI.lpr`，建轨 → 追加 3 个片段 → 切分 → 保存 → 导出，全程输出 JSON 摘要，无界面截图。
+
+## 关于作者
+
+**老张（QQ: 600585）**，GitHub 主页：https://github.com/PassByYou888
+
+Pascal / Delphi / Lazarus 与跨语言基础设施作者，维护 LingoFuse、Z 系基础库与多语言开源项目。做 Z-Shotcut-LF 是为了把 Shotcut 的剪辑与 MLT 导出能力接入 LingoFuse 统一服务出口，让 Pascal 与其他语言的程序可以把视频编辑器当成可编程组件调用，同时把服务协议、构建步骤与实测结果一起公开，方便复核和集成。
+
+欢迎提 Issue、PR 或直接拿去集成；采用前请自行编译并确认目标平台、依赖库许可与分发义务。
+
+**2026**，按个人需要持续维护；不承诺产品级 SLA。

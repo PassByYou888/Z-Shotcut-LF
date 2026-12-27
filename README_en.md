@@ -110,3 +110,54 @@ This project inherits **GPL-3.0-or-later** from Shotcut. Files under `lf/` and `
 - `docs/UPSTREAM_CHANGES.md` — Changes relative to the upstream baseline.
 - `THIRD_PARTY_NOTICES.md` — Third-party components and licenses.
 - `llms.txt` — Machine-readable map for LLM and automation tools.
+## Project Dependencies
+
+- Upstream project: Shotcut (`mltframework/shotcut`, GPL-3.0-or-later); this project adds a LingoFuse service layer on top of an upstream snapshot.
+- Build toolchain: CMake, MSYS2 UCRT64 (GCC and Ninja / Make), Qt 6, MLT 7, FFmpeg; see `docs/BUILD.md`.
+- Runtime dependencies: `melt.exe` and `lib/CuteLogger.dll` beside `shotcut.exe`; LingoFuse runtime `LingoFuse64.dll`, `z_ipc_64.dll`, `mimalloc64.dll`, `mimalloc-redirect.dll`; on Windows, MLT plugins live at `..\lib\mlt` relative to the executable directory, and Qt / MLT / FFmpeg runtime libraries must be on PATH or beside the executable.
+- Pascal side: Lazarus / FPC 3.2.2 or Delphi 10.4+; the client unit depends only on the bundled MIT-licensed LingoFuse Pascal binding, with no other Z-series library dependency.
+- Related projects: [Shotcut](https://github.com/mltframework/shotcut), [MLT Framework](https://github.com/mltframework/mlt), [LingoFuse](https://github.com/PassByYou888/LingoFuse).
+
+## Token / Statistics
+
+### Technology Systems
+
+- Service layer: C/C++ (Shotcut built-in API plus the LingoFuse C binding, `src/lf`).
+- Editor core: Qt 6 / C++ (upstream Shotcut, not rewritten).
+- External access: LingoFuse protocol v1, service switches `--lf-service` / `--lf-endpoint` / `--lf-app`.
+- Clients and demos: Pascal (Lazarus / FPC primary path, Delphi-compatible CLI).
+
+### Code Statistics
+
+Only the additions written for this project are counted; upstream Shotcut sources are excluded:
+
+- C++ service layer: 2 files, 731 lines, about 29 KB (`src/lf/lfservice.h`, `src/lf/lfservice.cpp`).
+- Pascal client and demos: 6 source files, 1439 lines (489 lines client; 132 lines FPC / Delphi CLI; 818 lines Lazarus form `.pas`, `.lfm`, `.lpr`).
+- Bundled LingoFuse Pascal binding: 2 files, 3449 lines (MIT, not counted as project-written code).
+- Project documentation: about 700 lines (Chinese and English READMEs, `docs/`, `demos/` guides and `llms.txt`).
+- Total repository files: 3366 (the vast majority are upstream Shotcut snapshot files).
+
+### Hypothetical AI Regeneration Cost Estimate
+
+- Assuming about 8 tokens per code line, roughly 2170 project-written source lines are about 17k tokens, and documentation adds about 7k tokens, for about 25k tokens before troubleshooting, verification and multi-turn context; a rough overall estimate is 40k to 60k tokens.
+- At a hypothetical blended API price (2 USD per million input tokens, 8 USD per million output tokens), regenerating the same increment would cost roughly 0.1 to 0.3 USD.
+- This is only a hypothetical estimate, not actual spending; the code was not necessarily generated entirely by AI; upstream Shotcut code volume is excluded.
+
+## Demo List and Screenshots
+
+- Lazarus / FPC form demo (primary): `demos/lazarus_demo/` connects to a live Shotcut LF service and runs info, state, add tracks, append clips, split, save and export. It supports GUI clicks and `--selftest`. The screenshot below is a real run after clicking Connect, Info and State, capturing only the demo window client area:
+
+![Z-Shotcut-LF Lazarus form demo screenshot](docs/images/lazarus_demo.png)
+
+- Delphi-compatible demo: `demos/cli/ZShotcutLFCLI.dpr`, same logic as the FPC CLI for smoke testing and compatibility verification; no GUI screenshot.
+- FPC command-line smoke demo: `demos/cli/ZShotcutLFCLI.lpr`, add tracks, append 3 clips, split, save and export, printing JSON summaries; no GUI screenshot.
+
+## About the Author
+
+**Lao Zhang (QQ: 600585)**, GitHub: https://github.com/PassByYou888
+
+Author of Pascal / Delphi / Lazarus and cross-language infrastructure, maintaining LingoFuse, Z-series base libraries and multi-language open-source projects. Z-Shotcut-LF brings Shotcut editing and MLT export into the LingoFuse service layer so programs in Pascal and other languages can use the editor as a programmable component, with the service protocol, build steps and verification results published for review and integration.
+
+Issues, PRs and direct integration are welcome; build and verify the target platform, dependency licenses and redistribution obligations yourself before adopting it.
+
+**2026**, maintained as needed; no product-level SLA is promised.

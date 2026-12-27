@@ -292,7 +292,7 @@ begin
   FSelftestFailed := False;
   FWorker := nil;
   tmrSync.Enabled := True;
-  AppendLog('Z-Shotcut-LF Pascal Demo 就绪。输出目录：' + FOutDir);
+  AppendLog('Z-Shotcut-LF Pascal Demo 就绪。');
 end;
 
 procedure TfrmMain.FormDestroy(Sender: TObject);
